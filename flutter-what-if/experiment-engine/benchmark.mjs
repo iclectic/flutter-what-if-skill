@@ -32,7 +32,8 @@ export function summariseBenchmark(raw, experiment, { command } = {}) {
 
   const operating = series.find(serie => serie.lookups === spec.operatingPoint.lookups)?.points.find(point => point.x === spec.operatingPoint.n);
   const comparisons = {};
-  if (operating) {
+  // Timings of implementations that computed different results are not comparable.
+  if (operating && operating.checksumsEqual !== false) {
     const significant = operating.ci.high < 1 || operating.ci.low > 1;
     comparisons[spec.candidate] = {
       label: `Median time per batch at ${spec.operatingPoint.n} products and ${spec.operatingPoint.lookups} lookups per edit`,

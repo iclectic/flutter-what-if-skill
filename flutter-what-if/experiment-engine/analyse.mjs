@@ -59,7 +59,12 @@ export function combineContracts(experiment, workloads) {
       const candidates = Object.entries(workloads)
         .filter(([, workload]) => workload.executed.includes(variant.id))
         .map(([id, workload]) => ({ ...workload.contracts.find(c => c.id === contract.id).results[variant.id], workload: id }));
-      if (!candidates.length) return [variant.id, { status: 'inconclusive', detail: 'No trace was recorded for this variant.' }];
+      if (!candidates.length) {
+        const anyExecuted = Object.values(workloads).some(workload => workload.executed.length);
+        return [variant.id, anyExecuted
+          ? { status: 'inconclusive', detail: 'No trace was recorded for this variant.' }
+          : { status: 'not-tested', detail: 'The experiment was not executed, so the contract was not checked.' }];
+      }
       return [variant.id, candidates.reduce((worst, result) => severity[result.status] > severity[worst.status] ? result : worst)];
     })),
   }));
@@ -97,7 +102,7 @@ export function analyse(experiment, tracesByWorkload, tests = [], extra = {}) {
       const comparison = comparisonFor(definition, primary.measures[definition.id], experiment.baseline, variant.id);
       if (!comparison) return { worse: false };
       const worse = definition.direction === 'lower' ? comparison.value > comparison.baseline : comparison.value < comparison.baseline;
-      return { worse, text: `${definition.label} rose from ${comparison.baseline} to ${comparison.value}.` };
+      return { worse, text: `${definition.label} ${definition.direction === 'lower' ? 'rose' : 'fell'} from ${comparison.baseline} to ${comparison.value}.` };
     });
     const comparison = extra.comparisons?.[variant.id]
       ?? comparisonFor(primaryMeasure, primary.measures[primaryMeasure?.id] ?? {}, experiment.baseline, variant.id);

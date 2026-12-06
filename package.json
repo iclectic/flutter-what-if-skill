@@ -1,0 +1,22 @@
+{
+  "name": "flutter-what-if-engine-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development tooling for the flutter-what-if Agent Skill. The skill itself needs no npm packages.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test 'tests/{engine,report,scripts}/*.test.mjs'",
+    "test:browser": "node --test 'tests/browser/*.test.mjs'",
+    "test:dart": "cd flutter-what-if/probe && flutter test && cd ../labs && flutter test && cd ../analysis && dart test",
+    "validate": "node flutter-what-if/scripts/validate.mjs --strict flutter-what-if/labs/experiments/*.json flutter-what-if/assets/recorded/*.json",
+    "gallery": "node flutter-what-if/scripts/gallery.mjs --out site",
+    "package": "node tools/package.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

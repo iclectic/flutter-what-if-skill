@@ -27,11 +27,11 @@ const state = {
 
 const sections = [
   { id: 'hypothesis', title: 'Hypothesis', mount: mountHypothesis },
-  { id: 'replay', title: 'Replay', mount: mountReplay },
+  { id: 'replay', title: 'Replay', mount: mountReplay, when: r => Object.keys(r.traces ?? {}).length },
   { id: 'counterexample', title: 'Counterexample', mount: mountCounterexample, when: r => r.artifacts?.counterexample },
   { id: 'break-even', title: 'Break-even', mount: mountBreakEven, when: r => r.artifacts?.benchmark },
   { id: 'contracts', title: 'Contracts', mount: mountContracts, when: r => Object.keys(r.traces ?? {}).length || r.run.status !== 'executed' },
-  { id: 'measures', title: 'Measurements', mount: mountMeasures, when: r => r.experiment.measures?.length },
+  { id: 'measures', title: 'Measurements', mount: mountMeasures, when: r => r.experiment.measures?.length && Object.keys(r.traces ?? {}).length },
   { id: 'graph', title: 'Intervention graph', mount: mountGraph, when: r => r.experiment.graph },
   { id: 'tradeoffs', title: 'Trade-offs', mount: mountTradeoffs, when: r => r.experiment.tradeoffs?.length },
   { id: 'source', title: 'Source & diff', mount: mountSource, when: r => r.sources?.length },

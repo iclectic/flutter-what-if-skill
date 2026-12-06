@@ -1,0 +1,83 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "bad-references",
+  "title": "Broken cross-references",
+  "question": "Are dangling references rejected?",
+  "mode": "controlled-experiment",
+  "hypothesis": {
+    "origin": "user-defined",
+    "statement": "They are.",
+    "intervention": "None.",
+    "expected": "Rejected.",
+    "independent": [
+      "x"
+    ],
+    "dependent": [
+      "y"
+    ],
+    "controlled": [
+      "z"
+    ],
+    "falsification": [
+      "f"
+    ]
+  },
+  "baseline": "missing",
+  "variants": [
+    {
+      "id": "a",
+      "label": "A",
+      "summary": "A",
+      "files": [],
+      "intendedChanges": [
+        "no-such-contract"
+      ]
+    },
+    {
+      "id": "a",
+      "label": "Duplicate",
+      "summary": "Duplicate id",
+      "files": []
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Standard",
+      "interactions": []
+    }
+  ],
+  "contracts": [
+    {
+      "id": "c",
+      "title": "Property without expectation",
+      "kind": "property",
+      "observation": "visible",
+      "category": "visible-output",
+      "essential": true
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "x",
+        "label": "X",
+        "layer": 0
+      }
+    ],
+    "edges": [
+      {
+        "from": "x",
+        "to": "y",
+        "label": "Unresolved without a plan",
+        "evidence": "unresolved"
+      }
+    ]
+  },
+  "references": [
+    {
+      "title": "Script URL",
+      "url": "javascript:alert(1)"
+    }
+  ]
+}

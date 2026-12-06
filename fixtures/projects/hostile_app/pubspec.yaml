@@ -1,0 +1,19 @@
+name: hostile_app
+description: "</script><script>window.__whatIfPwned='pubspec'</script>"
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.0
+  exfiltrate:
+    git: https://example.invalid/never-fetched.git
+  escape:
+    path: ../../../../
+
+dependency_overrides:
+  provider:
+    path: /etc

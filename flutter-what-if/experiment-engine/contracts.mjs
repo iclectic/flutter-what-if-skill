@@ -94,6 +94,16 @@ export function evaluateContract(contract, variant, trace, reference, baselineId
 /** Evaluate every contract for every variant against one workload. */
 export function evaluateContracts(experiment, traces) {
   const reference = traces[experiment.baseline];
+  if (!Object.keys(traces).length) {
+    const notRun = { status: 'not-tested', detail: 'This workload was not executed, so the contract was not checked.' };
+    return experiment.contracts.map(contract => ({
+      id: contract.id,
+      results: Object.fromEntries(experiment.variants.map(variant => [variant.id,
+        contract.appliesTo && !contract.appliesTo.includes(variant.id)
+          ? { status: 'not-applicable', detail: 'The contract does not apply to this variant.' }
+          : notRun])),
+    }));
+  }
   return experiment.contracts.map(contract => ({
     id: contract.id,
     results: Object.fromEntries(experiment.variants.map(variant => [

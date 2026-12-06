@@ -1,0 +1,16 @@
+{
+  "description": "Strings that must only ever appear as text in generated reports. Each would run script or inject markup if it were inserted as HTML or escaped badly.",
+  "payloads": [
+    "</script><script>window.__whatIfPwned = 'script-close'</script>",
+    "<img src=x onerror=\"window.__whatIfPwned='img-onerror'\">",
+    "<svg onload=\"window.__whatIfPwned='svg-onload'\"></svg>",
+    "\"><iframe srcdoc=\"<script>parent.__whatIfPwned='iframe'</script>\"></iframe>",
+    "<!-- </style><style>body{display:none}</style> -->",
+    "{{constructor.constructor('window.__whatIfPwned=\"template\"')()}}",
+    "\u2028\u2029</title><script>window.__whatIfPwned='title'</script>",
+    "javascript:window.__whatIfPwned='link'",
+    "<a href=\"javascript:window.__whatIfPwned='anchor'\">click</a>",
+    "${window.__whatIfPwned='interpolation'}",
+    "&lt;script&gt;window.__whatIfPwned='entity'&lt;/script&gt;"
+  ]
+}

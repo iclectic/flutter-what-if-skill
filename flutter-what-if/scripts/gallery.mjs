@@ -69,7 +69,7 @@ a:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; borde
 .card h2 a:hover { text-decoration: underline; }
 .question { margin: 0; font-style: italic; }
 .outcomes { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
-.outcomes li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; }
+.outcomes li { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--na); }
 .dot.pass { background: var(--pass); } .dot.fail { background: var(--fail); } .dot.warn { background: var(--warn); } .dot.ref { background: var(--ref); }
 .outcome { color: var(--muted); text-align: right; }

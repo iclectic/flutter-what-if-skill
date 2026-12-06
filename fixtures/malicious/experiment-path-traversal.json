@@ -1,0 +1,16 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "path-traversal",
+  "title": "Attempts to read files outside the package",
+  "question": "Does the engine read ../../ paths?",
+  "mode": "controlled-experiment",
+  "hypothesis": { "origin": "user-defined", "statement": "It must not.", "intervention": "None.", "expected": "Rejected." },
+  "baseline": "a",
+  "variants": [
+    { "id": "a", "label": "A", "summary": "Reads a parent directory", "files": ["../../../etc/passwd"] },
+    { "id": "b", "label": "B", "summary": "Reads an absolute path", "files": ["/etc/hostname"] }
+  ],
+  "workloads": [{ "id": "standard", "label": "Standard", "interactions": [] }],
+  "contracts": [{ "id": "visible-output", "title": "Same", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true }],
+  "test": "../outside_test.dart"
+}

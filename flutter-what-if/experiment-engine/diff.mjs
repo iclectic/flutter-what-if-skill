@@ -20,7 +20,7 @@ export function diffLines(before, after) {
     if (i < n && j < m && a[i] === b[j]) {
       lines.push({ kind: 'same', text: a[i], before: i + 1, after: j + 1 });
       i++; j++;
-    } else if (j < m && (i === n || table[i][j + 1] >= table[i + 1][j])) {
+    } else if (j < m && (i === n || table[i][j + 1] > table[i + 1][j])) {
       lines.push({ kind: 'added', text: b[j], after: j + 1 });
       j++;
     } else {
