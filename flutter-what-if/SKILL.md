@@ -83,3 +83,4 @@ Lead with the outcome for each variant using the engine's labels (for example "B
 - [project-analysis.md](references/project-analysis.md): the static analyser and what its findings mean
 - [experiment-schema.md](references/experiment-schema.md): experiment, trace and evidence formats
 - [safety.md](references/safety.md): threat model and authorisation boundaries
+- [compatibility.json](compatibility.json): versions and agents checked, and how
