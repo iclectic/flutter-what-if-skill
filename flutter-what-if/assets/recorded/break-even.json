@@ -1,0 +1,1910 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "break-even--2026-12-06T23-27-11-575Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "break-even",
+  "laboratory": 5,
+  "title": "Optimisation Break-Even What-If",
+  "question": "Would indexing the product catalogue by id in a Map make price lookups faster?",
+  "summary": "A price screen finds products with a linear scan. A Map index answers each lookup in constant time but is rebuilt after every edit. Whether that pays off depends on the catalogue size and on how many lookups follow each edit, so both are measured instead of assumed.",
+  "mode": "break-even",
+  "levels": {
+   "beginner": "Searching a list checks items one by one. A lookup table finds an item straight away, but it must be rebuilt whenever the list changes. For small lists, or when you change things more often than you look them up, rebuilding costs more than it saves.",
+   "developer": "The scan is O(n) per lookup; the index is O(n) per edit plus O(1) per lookup. With k lookups per edit the index wins when k·n/2 scan comparisons cost more than one rebuild. The constants — hashing, allocation, cache behaviour — decide where that happens, so the crossing is measured per k across sizes.",
+   "internals": "IndexedCatalogue builds a LinkedHashMap from a collection-for literal after each invalidation, allocating a new table and hashing every id; ScanCatalogue walks a growable list with an int comparison per element. Both pay the same O(n) indexWhere inside replace. The benchmark is compiled ahead of time, calibrates batches per sample to at least 2 ms, warms up, alternates run order and reports medians with bootstrap intervals."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Replacing the linear scan with a lazily rebuilt Map index will make each edit-and-lookups batch faster at the screen's operating point of 256 products and 4 lookups per edit.",
+   "intervention": "Answer find(id) from a Map built on demand and discarded on every edit.",
+   "expected": "The index is slower for tiny catalogues and single lookups, and faster above some size that falls as lookups per edit rise.",
+   "independent": [
+    "Lookup strategy (scan or Map index)",
+    "Catalogue size n",
+    "Lookups per edit k"
+   ],
+   "dependent": [
+    "Median time per batch of one edit and k lookups",
+    "The prices returned (checksum)"
+   ],
+   "controlled": [
+    "The same seeded edit and lookup sequences for both strategies",
+    "Dart 3.14.2 AOT on one machine",
+    "Alternating run order per sample",
+    "Calibrated batches per sample, identical for both strategies"
+   ],
+   "constraints": [
+    "Product ids are unique; Laboratory 6 examines what happens when they are not"
+   ],
+   "confounders": [
+    "Other processes on a shared machine add noise; intervals widen rather than being hidden",
+    "A JIT or debug build would give different constants; only AOT is measured",
+    "Memory for the index is not measured"
+   ],
+   "acceptance": [
+    "Both strategies return identical results",
+    "The interval for the time ratio at the operating point excludes 1 and lies below it"
+   ],
+   "falsification": [
+    "The interval at the operating point includes or exceeds 1",
+    "Any checksum differs between strategies"
+   ],
+   "assumptions": [
+    "Edits do not change the set of ids"
+   ]
+  },
+  "baseline": "list-scan",
+  "variants": [
+   {
+    "id": "list-scan",
+    "label": "List scan",
+    "summary": "The original code. find walks the list.",
+    "files": [
+     "lib/break_even/scan_catalogue.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "map-index",
+    "label": "Map index",
+    "summary": "find reads a Map that is rebuilt lazily after each edit.",
+    "intervention": "Lazily rebuilt Map<int, Product> index",
+    "hypothesis": "Faster lookups outweigh rebuild cost at the operating point.",
+    "files": [
+     "lib/break_even/indexed_catalogue.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the lookup strategy.",
+    "costs": [
+     "Holds a second reference to every product while the index is valid.",
+     "Duplicate ids resolve to the last product instead of the first (see Laboratory 6)."
+    ]
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Price screen",
+    "description": "Behavioural check on the screen: lookups, a price change, a missing id and an added product.",
+    "interactions": [
+     {
+      "id": "look-up",
+      "label": "Look up product 3"
+     },
+     {
+      "id": "reprice",
+      "label": "Change the price of product 3"
+     },
+     {
+      "id": "look-up",
+      "label": "Look up product 7"
+     },
+     {
+      "id": "look-up",
+      "label": "Look up a missing id"
+     },
+     {
+      "id": "add",
+      "label": "Add product 8"
+     },
+     {
+      "id": "look-up",
+      "label": "Look up product 8"
+     },
+     {
+      "id": "look-up",
+      "label": "Look up product 3 again"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "visible-output",
+    "title": "The screen shows the same text after every interaction",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   }
+  ],
+  "benchmark": {
+   "entry": "benchmark/break_even.dart",
+   "reference": "list-scan",
+   "candidate": "map-index",
+   "sizes": [
+    4,
+    16,
+    64,
+    256,
+    1024,
+    4096
+   ],
+   "lookups": [
+    1,
+    4,
+    16,
+    64,
+    256
+   ],
+   "samples": 21,
+   "seed": 20261206,
+   "operatingPoint": {
+    "n": 256,
+    "lookups": 4
+   },
+   "title": "Where the index starts to pay",
+   "description": "Each line is one lookup rate. Below the parity line the Map index is faster; above it the scan is. Shaded bands are 95% intervals, and only measured sizes are plotted."
+  },
+  "graph": {
+   "nodes": [
+    {
+     "id": "index",
+     "label": "Map index",
+     "detail": "Built lazily, discarded on every edit",
+     "layer": 0
+    },
+    {
+     "id": "rebuild",
+     "label": "Rebuild cost",
+     "detail": "Hash every id after each edit",
+     "layer": 1
+    },
+    {
+     "id": "lookup",
+     "label": "Lookup cost",
+     "detail": "Constant per lookup",
+     "layer": 1
+    },
+    {
+     "id": "batch",
+     "label": "Time per batch",
+     "detail": "One edit and k lookups",
+     "layer": 2
+    },
+    {
+     "id": "frame",
+     "label": "Frame time",
+     "detail": "UI-thread work in the screen",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "index",
+     "to": "rebuild",
+     "label": "Every edit discards the index, so the next lookup rebuilds it",
+     "evidence": "inferred",
+     "source": "https://api.dart.dev/dart-core/Map-class.html"
+    },
+    {
+     "from": "index",
+     "to": "lookup",
+     "label": "Lookups hash the id instead of scanning",
+     "evidence": "documented",
+     "source": "https://api.dart.dev/dart-collection/LinkedHashMap-class.html"
+    },
+    {
+     "from": "rebuild",
+     "to": "batch",
+     "label": "Rebuild cost dominates for small n or small k",
+     "evidence": "observed"
+    },
+    {
+     "from": "lookup",
+     "to": "batch",
+     "label": "Lookup savings grow with n and k",
+     "evidence": "observed"
+    },
+    {
+     "from": "index",
+     "to": "batch",
+     "label": "Both strategies return the same product for unique ids",
+     "evidence": "test",
+     "claim": "index-matches-scan-for-unique-ids"
+    },
+    {
+     "from": "batch",
+     "to": "frame",
+     "label": "Faster batches shorten frames only if lookups are a visible share of the frame",
+     "evidence": "hypothetical",
+     "needed": "A profile-mode timeline of the real screen showing the share of frame time spent in find."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness (unique ids)",
+    "basis": "contracts",
+    "contracts": [
+     "visible-output",
+     "no-framework-errors"
+    ]
+   },
+   {
+    "id": "memory",
+    "label": "Extra memory",
+    "basis": "assessment",
+    "assessments": {
+     "list-scan": {
+      "rank": 0,
+      "note": "None."
+     },
+     "map-index": {
+      "rank": 2,
+      "note": "One map entry per product while the index is valid. Not measured."
+     }
+    }
+   },
+   {
+    "id": "duplicates",
+    "label": "Behaviour with duplicate ids",
+    "basis": "assessment",
+    "assessments": {
+     "list-scan": {
+      "rank": 0,
+      "note": "Returns the first match."
+     },
+     "map-index": {
+      "rank": 3,
+      "note": "Returns the last match; see Laboratory 6."
+     }
+    }
+   }
+  ],
+  "test": "test/break_even_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "Map class (Dart API)",
+    "url": "https://api.dart.dev/dart-core/Map-class.html"
+   },
+   {
+    "title": "dart compile (Dart docs)",
+    "url": "https://dart.dev/tools/dart-compile"
+   },
+   {
+    "title": "benchmark_harness (Dart team)",
+    "url": "https://pub.dev/packages/benchmark_harness"
+   },
+   {
+    "title": "Efron and Tibshirani, An Introduction to the Bootstrap (1993)",
+    "url": "https://doi.org/10.1201/9780429246593"
+   }
+  ],
+  "limitations": [
+   "Measured on one machine in one session. Another device, especially a phone, will move the crossing.",
+   "Memory use and garbage-collection pauses were not measured.",
+   "Only the sizes listed were measured. The report never interpolates between them or extrapolates beyond them."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:27:11.575Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.28,
+    0.24,
+    0.17
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab break-even --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/break_even_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 292
+   },
+   {
+    "command": "flutter test test/break_even_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 6984,
+    "timedOut": false
+   },
+   {
+    "command": "dart compile exe benchmark/break_even.dart",
+    "code": 0,
+    "durationMs": 901
+   },
+   {
+    "command": "benchmark/break_even --sizes 4,16,64,256,1024,4096 --lookups 1,4,16,64,256 --samples 21 --seed 20261206",
+    "code": 0,
+    "durationMs": 12402
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against list-scan",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6112
+   },
+   {
+    "name": "workload standard runs against map-index",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6167
+   },
+   {
+    "name": "[claim:index-matches-scan-for-unique-ids] both catalogues return the same product for every id when ids are unique",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6174
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "standard": {
+   "list-scan": {
+    "schema": "what-if/trace@1",
+    "experiment": "break-even",
+    "variant": "list-scan",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Nothing looked up",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "look-up",
+      "label": "Look up product 3",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £103",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "reprice",
+      "label": "Change the price of product 3",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £250",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "look-up",
+      "label": "Look up product 7",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 7: £107",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "look-up",
+      "label": "Look up a missing id",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "No product 99",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "add",
+      "label": "Add product 8",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "No product 99",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "look-up",
+      "label": "Look up product 8",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 8: £180",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "look-up",
+      "label": "Look up product 3 again",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £250",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "map-index": {
+    "schema": "what-if/trace@1",
+    "experiment": "break-even",
+    "variant": "map-index",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Nothing looked up",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "look-up",
+      "label": "Look up product 3",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £103",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "reprice",
+      "label": "Change the price of product 3",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £250",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "look-up",
+      "label": "Look up product 7",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 7: £107",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "look-up",
+      "label": "Look up a missing id",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "No product 99",
+        "8 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "add",
+      "label": "Add product 8",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "No product 99",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "look-up",
+      "label": "Look up product 8",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 8: £180",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "look-up",
+      "label": "Look up product 3 again",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 3: £250",
+        "9 products"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {
+  "benchmark": {
+   "schema": "what-if/benchmark@1",
+   "kind": "measured",
+   "title": "Where the index starts to pay",
+   "description": "Each line is one lookup rate. Below the parity line the Map index is faster; above it the scan is. Shaded bands are 95% intervals, and only measured sizes are plotted.",
+   "unit": "µs per batch",
+   "samples": 21,
+   "variants": {
+    "reference": "List scan",
+    "candidate": "Map index"
+   },
+   "operatingPoint": {
+    "n": 256,
+    "lookups": 4
+   },
+   "series": [
+    {
+     "id": "lookups-1",
+     "label": "1 lookup per edit",
+     "lookups": 1,
+     "points": [
+      {
+       "x": 4,
+       "batchesPerSample": 131072,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.022456283569335937,
+        "q1": 0.02160111999511719,
+        "q3": 0.023248016357421877,
+        "iqr": 0.0016468963623046881,
+        "min": 0.020425689697265624,
+        "max": 0.0341669692993164,
+        "p90": 0.026233406066894532
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.10271417236328124,
+        "q1": 0.1005090103149414,
+        "q3": 0.10834917449951172,
+        "iqr": 0.007840164184570314,
+        "min": 0.09767607116699219,
+        "max": 0.14494731903076172,
+        "p90": 0.13193234252929686
+       },
+       "ci": {
+        "ratio": 4.573961316713041,
+        "low": 4.4230002963037265,
+        "high": 4.782450113015202,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 16,
+       "batchesPerSample": 65536,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.03782408142089844,
+        "q1": 0.03744351196289063,
+        "q3": 0.03942094421386719,
+        "iqr": 0.00197743225097656,
+        "min": 0.035906005859375,
+        "max": 0.042317642211914065,
+        "p90": 0.04010145568847656
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.4329661865234375,
+        "q1": 0.43067803955078127,
+        "q3": 0.43696113586425783,
+        "iqr": 0.006283096313476566,
+        "min": 0.424895751953125,
+        "max": 0.4510693664550781,
+        "p90": 0.439107177734375
+       },
+       "ci": {
+        "ratio": 11.446839427651412,
+        "low": 11.020796666216372,
+        "high": 11.57624196278737,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 64,
+       "batchesPerSample": 32768,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.1004356689453125,
+        "q1": 0.09924627685546875,
+        "q3": 0.10295993041992188,
+        "iqr": 0.0037136535644531343,
+        "min": 0.09662249755859376,
+        "max": 0.10868246459960937,
+        "p90": 0.10451431274414062
+       },
+       "candidate": {
+        "n": 21,
+        "median": 1.6032193908691406,
+        "q1": 1.5993187866210938,
+        "q3": 1.6114925842285157,
+        "iqr": 0.012173797607421877,
+        "min": 1.584999969482422,
+        "max": 1.7453046264648437,
+        "p90": 1.6442806701660155
+       },
+       "ci": {
+        "ratio": 15.962649601528497,
+        "low": 15.571294428137367,
+        "high": 16.18681131488353,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 256,
+       "batchesPerSample": 8192,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.3019306640625,
+        "q1": 0.296074462890625,
+        "q3": 0.3162119140625,
+        "iqr": 0.020137451171874987,
+        "min": 0.290191650390625,
+        "max": 0.384291259765625,
+        "p90": 0.3463988037109375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 6.018328002929687,
+        "q1": 5.982371826171875,
+        "q3": 6.108552978515625,
+        "iqr": 0.12618115234375082,
+        "min": 5.914156005859375,
+        "max": 8.621209594726562,
+        "p90": 6.333932373046875
+       },
+       "ci": {
+        "ratio": 19.932814779236487,
+        "low": 19.196841207247488,
+        "high": 20.496058563188804,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 1024,
+       "batchesPerSample": 2048,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 1.21808837890625,
+        "q1": 1.18882275390625,
+        "q3": 1.23812158203125,
+        "iqr": 0.04929882812499997,
+        "min": 1.15654931640625,
+        "max": 1.32553466796875,
+        "p90": 1.269326171875
+       },
+       "candidate": {
+        "n": 21,
+        "median": 23.45677685546875,
+        "q1": 23.27728564453125,
+        "q3": 23.60968408203125,
+        "iqr": 0.3323984375000002,
+        "min": 23.11620458984375,
+        "max": 28.07549462890625,
+        "p90": 23.708435546875
+       },
+       "ci": {
+        "ratio": 19.2570401800657,
+        "low": 18.983620426954037,
+        "high": 19.762076586864925,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 4096,
+       "batchesPerSample": 512,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 5.088517578125,
+        "q1": 4.83028125,
+        "q3": 5.374849609375,
+        "iqr": 0.5445683593749999,
+        "min": 4.720361328125,
+        "max": 5.616296875,
+        "p90": 5.51292578125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 92.163529296875,
+        "q1": 91.736365234375,
+        "q3": 93.371359375,
+        "iqr": 1.6349941406249968,
+        "min": 90.60126953125,
+        "max": 100.3428828125,
+        "p90": 94.526296875
+       },
+       "ci": {
+        "ratio": 18.112058744392726,
+        "low": 17.22098707340427,
+        "high": 18.92665824512102,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      }
+     ],
+     "breakEven": {
+      "established": false,
+      "reason": "The alternative was never reliably faster in the measured range."
+     }
+    },
+    {
+     "id": "lookups-4",
+     "label": "4 lookups per edit",
+     "lookups": 4,
+     "points": [
+      {
+       "x": 4,
+       "batchesPerSample": 65536,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.0352451171875,
+        "q1": 0.032630035400390625,
+        "q3": 0.036716400146484376,
+        "iqr": 0.004086364746093751,
+        "min": 0.031642059326171874,
+        "max": 0.042914108276367186,
+        "p90": 0.037674179077148436
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.13384011840820312,
+        "q1": 0.13221844482421874,
+        "q3": 0.13726585388183593,
+        "iqr": 0.0050474090576171915,
+        "min": 0.12970152282714845,
+        "max": 0.13867098999023436,
+        "p90": 0.1376740264892578
+       },
+       "ci": {
+        "ratio": 3.7974088069047682,
+        "low": 3.652334160013703,
+        "high": 4.078784327787163,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 16,
+       "batchesPerSample": 32768,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.08105810546875,
+        "q1": 0.07968716430664062,
+        "q3": 0.0825194091796875,
+        "iqr": 0.0028322448730468824,
+        "min": 0.07784860229492188,
+        "max": 0.090994140625,
+        "p90": 0.08535153198242187
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.4560597534179687,
+        "q1": 0.45136032104492185,
+        "q3": 0.4590802307128906,
+        "iqr": 0.007719909667968761,
+        "min": 0.4466805725097656,
+        "max": 0.6585168762207031,
+        "p90": 0.4640095825195312
+       },
+       "ci": {
+        "ratio": 5.626331269163348,
+        "low": 5.518201578122936,
+        "high": 5.711115762711346,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 64,
+       "batchesPerSample": 16384,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.17649505615234376,
+        "q1": 0.17418017578125,
+        "q3": 0.1798558349609375,
+        "iqr": 0.005675659179687487,
+        "min": 0.17288348388671876,
+        "max": 0.18393243408203125,
+        "p90": 0.182516845703125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 1.6073165283203126,
+        "q1": 1.603335693359375,
+        "q3": 1.6111109619140624,
+        "iqr": 0.0077752685546874645,
+        "min": 1.5889970092773438,
+        "max": 1.628279541015625,
+        "p90": 1.6208255615234375
+       },
+       "ci": {
+        "ratio": 9.106864313145058,
+        "low": 8.950934771270019,
+        "high": 9.208882874187841,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 256,
+       "batchesPerSample": 8192,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.491822998046875,
+        "q1": 0.486944580078125,
+        "q3": 0.5091060791015625,
+        "iqr": 0.022161499023437448,
+        "min": 0.4829661865234375,
+        "max": 0.5377073974609375,
+        "p90": 0.512449462890625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 5.888769653320312,
+        "q1": 5.865584350585937,
+        "q3": 5.946320190429687,
+        "iqr": 0.08073583984374988,
+        "min": 5.815301391601563,
+        "max": 6.36211767578125,
+        "p90": 6.013915649414063
+       },
+       "ci": {
+        "ratio": 11.97335154457145,
+        "low": 11.581690329934409,
+        "high": 12.137744917174006,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 1024,
+       "batchesPerSample": 1024,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 2.0507578125,
+        "q1": 1.9300703125,
+        "q3": 2.0917353515625,
+        "iqr": 0.16166503906249985,
+        "min": 1.893423828125,
+        "max": 2.25709375,
+        "p90": 2.1237890625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 23.03757421875,
+        "q1": 22.89994140625,
+        "q3": 23.302990234375,
+        "iqr": 0.403048828124998,
+        "min": 22.6348232421875,
+        "max": 23.8880693359375,
+        "p90": 23.3694130859375
+       },
+       "ci": {
+        "ratio": 11.233688385010113,
+        "low": 11.032052732110927,
+        "high": 11.893777651397091,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 4096,
+       "batchesPerSample": 256,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 8.064,
+        "q1": 7.7348125,
+        "q3": 8.585953125,
+        "iqr": 0.8511406249999993,
+        "min": 7.65944921875,
+        "max": 15.42689453125,
+        "p90": 9.17951171875
+       },
+       "candidate": {
+        "n": 21,
+        "median": 92.6162890625,
+        "q1": 91.519609375,
+        "q3": 94.590859375,
+        "iqr": 3.071249999999992,
+        "min": 90.5274375,
+        "max": 130.28088671875,
+        "p90": 96.77246875
+       },
+       "ci": {
+        "ratio": 11.485154893663195,
+        "low": 10.790234990154095,
+        "high": 11.953580103080652,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      }
+     ],
+     "breakEven": {
+      "established": false,
+      "reason": "The alternative was never reliably faster in the measured range."
+     }
+    },
+    {
+     "id": "lookups-16",
+     "label": "16 lookups per edit",
+     "lookups": 16,
+     "points": [
+      {
+       "x": 4,
+       "batchesPerSample": 16384,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.17976312255859375,
+        "q1": 0.1787015380859375,
+        "q3": 0.18848809814453124,
+        "iqr": 0.00978656005859374,
+        "min": 0.17566455078125,
+        "max": 0.201437744140625,
+        "p90": 0.1909765625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.2691534423828125,
+        "q1": 0.265062255859375,
+        "q3": 0.2734908447265625,
+        "iqr": 0.008428588867187503,
+        "min": 0.26311712646484375,
+        "max": 0.3295426025390625,
+        "p90": 0.27437445068359373
+       },
+       "ci": {
+        "ratio": 1.4972672845904866,
+        "low": 1.4349717056331812,
+        "high": 1.525172479106965,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 16,
+       "batchesPerSample": 8192,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.289200927734375,
+        "q1": 0.2822720947265625,
+        "q3": 0.29518603515625,
+        "iqr": 0.01291394042968752,
+        "min": 0.279610595703125,
+        "max": 0.35669873046875,
+        "p90": 0.3280252685546875
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.566716064453125,
+        "q1": 0.5596002197265625,
+        "q3": 0.57709716796875,
+        "iqr": 0.017496948242187504,
+        "min": 0.5401954345703125,
+        "max": 0.595505615234375,
+        "p90": 0.5859654541015625
+       },
+       "ci": {
+        "ratio": 1.9595928301227366,
+        "low": 1.9111514191596393,
+        "high": 2.008181924252991,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 64,
+       "batchesPerSample": 4096,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.48458837890625,
+        "q1": 0.48154248046875,
+        "q3": 0.508233154296875,
+        "iqr": 0.02669067382812501,
+        "min": 0.47689111328125,
+        "max": 0.547311767578125,
+        "p90": 0.521072998046875
+       },
+       "candidate": {
+        "n": 21,
+        "median": 1.723353759765625,
+        "q1": 1.711584716796875,
+        "q3": 1.727021484375,
+        "iqr": 0.015436767578125066,
+        "min": 1.690396484375,
+        "max": 1.76002294921875,
+        "p90": 1.74533837890625
+       },
+       "ci": {
+        "ratio": 3.5563249858681205,
+        "low": 3.399729295854449,
+        "high": 3.5788197919486837,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 256,
+       "batchesPerSample": 2048,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 1.26844482421875,
+        "q1": 1.244537109375,
+        "q3": 1.3217294921875,
+        "iqr": 0.07719238281250007,
+        "min": 1.22910986328125,
+        "max": 1.344560546875,
+        "p90": 1.33624755859375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 5.9918330078125,
+        "q1": 5.93858984375,
+        "q3": 6.056158203125,
+        "iqr": 0.11756835937500032,
+        "min": 5.90228369140625,
+        "max": 9.623408203125,
+        "p90": 6.1309638671875
+       },
+       "ci": {
+        "ratio": 4.723763220448268,
+        "low": 4.572630031383,
+        "high": 4.834557728892496,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 1024,
+       "batchesPerSample": 512,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 4.7776640625,
+        "q1": 4.39352734375,
+        "q3": 5.027607421875,
+        "iqr": 0.6340800781250007,
+        "min": 4.356578125,
+        "max": 5.44547265625,
+        "p90": 5.285884765625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 23.038146484375,
+        "q1": 22.829001953125,
+        "q3": 23.35308203125,
+        "iqr": 0.5240800781249995,
+        "min": 22.716390625,
+        "max": 24.81881640625,
+        "p90": 23.69871875
+       },
+       "ci": {
+        "ratio": 4.822052405317059,
+        "low": 4.564870503812392,
+        "high": 5.243669880435423,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 4096,
+       "batchesPerSample": 128,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 22.590328125,
+        "q1": 20.556421875,
+        "q3": 22.8666328125,
+        "iqr": 2.310210937499999,
+        "min": 20.325890625,
+        "max": 25.071171875,
+        "p90": 23.1505546875
+       },
+       "candidate": {
+        "n": 21,
+        "median": 94.6089453125,
+        "q1": 93.9242109375,
+        "q3": 96.0039296875,
+        "iqr": 2.079718749999998,
+        "min": 92.227625,
+        "max": 116.80190625,
+        "p90": 98.452859375
+       },
+       "ci": {
+        "ratio": 4.188028823175848,
+        "low": 4.138621884958925,
+        "high": 4.611397294840832,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      }
+     ],
+     "breakEven": {
+      "established": false,
+      "reason": "The alternative was never reliably faster in the measured range."
+     }
+    },
+    {
+     "id": "lookups-64",
+     "label": "64 lookups per edit",
+     "lookups": 64,
+     "points": [
+      {
+       "x": 4,
+       "batchesPerSample": 4096,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 0.73369482421875,
+        "q1": 0.729085205078125,
+        "q3": 0.75757177734375,
+        "iqr": 0.02848657226562501,
+        "min": 0.726482421875,
+        "max": 0.829224609375,
+        "p90": 0.79183642578125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.79855322265625,
+        "q1": 0.78312548828125,
+        "q3": 0.818840087890625,
+        "iqr": 0.035714599609375064,
+        "min": 0.776583740234375,
+        "max": 0.84692919921875,
+        "p90": 0.8345126953125
+       },
+       "ci": {
+        "ratio": 1.0883996946640073,
+        "low": 1.049246731901911,
+        "high": 1.1184412691443935,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 16,
+       "batchesPerSample": 2048,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 1.07868408203125,
+        "q1": 1.07191162109375,
+        "q3": 1.10500732421875,
+        "iqr": 0.033095703124999876,
+        "min": 1.06896875,
+        "max": 1.18830517578125,
+        "p90": 1.12378271484375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 0.98566845703125,
+        "q1": 0.97295654296875,
+        "q3": 1.03012255859375,
+        "iqr": 0.0571660156249999,
+        "min": 0.962544921875,
+        "max": 1.120564453125,
+        "p90": 1.0813779296875
+       },
+       "ci": {
+        "ratio": 0.9137693542071706,
+        "low": 0.8872758337562676,
+        "high": 0.958284734009042,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 64,
+       "batchesPerSample": 2048,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 1.7661796875,
+        "q1": 1.7505244140625,
+        "q3": 1.80777099609375,
+        "iqr": 0.05724658203124999,
+        "min": 1.71950634765625,
+        "max": 1.8696103515625,
+        "p90": 1.8447861328125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 2.14724169921875,
+        "q1": 2.1134931640625,
+        "q3": 2.18398388671875,
+        "iqr": 0.0704907226562499,
+        "min": 2.07898095703125,
+        "max": 2.24186962890625,
+        "p90": 2.1977080078125
+       },
+       "ci": {
+        "ratio": 1.2157549508782641,
+        "low": 1.1808058161518966,
+        "high": 1.2311509565032863,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 256,
+       "batchesPerSample": 512,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 4.403986328125,
+        "q1": 4.242009765625,
+        "q3": 4.59582421875,
+        "iqr": 0.3538144531249996,
+        "min": 4.17647265625,
+        "max": 5.034068359375,
+        "p90": 4.67637890625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 6.627716796875,
+        "q1": 6.49419140625,
+        "q3": 6.8602578125,
+        "iqr": 0.36606640625000075,
+        "min": 6.211048828125,
+        "max": 7.96089453125,
+        "p90": 7.027509765625
+       },
+       "ci": {
+        "ratio": 1.504935824743297,
+        "low": 1.426132894965707,
+        "high": 1.5766940578932154,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 1024,
+       "batchesPerSample": 128,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 17.7722265625,
+        "q1": 14.36090625,
+        "q3": 17.889515625,
+        "iqr": 3.528609375000002,
+        "min": 14.0808515625,
+        "max": 19.6879609375,
+        "p90": 18.6588359375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 24.2097109375,
+        "q1": 23.563484375,
+        "q3": 24.5513828125,
+        "iqr": 0.9878984375000002,
+        "min": 23.178796875,
+        "max": 26.0331796875,
+        "p90": 25.2362109375
+       },
+       "ci": {
+        "ratio": 1.3622216019113391,
+        "low": 1.3272312143836473,
+        "high": 1.5826281133718765,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 4096,
+       "batchesPerSample": 32,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 77.42646875,
+        "q1": 72.65153125,
+        "q3": 80.68646875,
+        "iqr": 8.034937499999998,
+        "min": 69.25421875,
+        "max": 85.56440625,
+        "p90": 81.32459375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 95.876875,
+        "q1": 93.33353125,
+        "q3": 96.86078125,
+        "iqr": 3.5272500000000093,
+        "min": 90.87896875,
+        "max": 104.6714375,
+        "p90": 97.79009375
+       },
+       "ci": {
+        "ratio": 1.2382958508617248,
+        "low": 1.1738761360188346,
+        "high": 1.312547504931591,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      }
+     ],
+     "breakEven": {
+      "established": false,
+      "reason": "The advantage is not consistent across larger measured sizes."
+     }
+    },
+    {
+     "id": "lookups-256",
+     "label": "256 lookups per edit",
+     "lookups": 256,
+     "points": [
+      {
+       "x": 4,
+       "batchesPerSample": 1024,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 3.0188408203125,
+        "q1": 2.957177734375,
+        "q3": 3.0755263671875,
+        "iqr": 0.11834863281249985,
+        "min": 2.9408916015625,
+        "max": 3.16301953125,
+        "p90": 3.1010751953125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 2.9394423828125,
+        "q1": 2.8844736328125,
+        "q3": 3.03523828125,
+        "iqr": 0.15076464843749982,
+        "min": 2.8356552734375,
+        "max": 3.1339765625,
+        "p90": 3.0640859375
+       },
+       "ci": {
+        "ratio": 0.973699031440889,
+        "low": 0.9472685821020269,
+        "high": 1.0132734535690373,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 16,
+       "batchesPerSample": 512,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 4.2595859375,
+        "q1": 4.2245234375,
+        "q3": 4.381841796875,
+        "iqr": 0.15731835937500005,
+        "min": 4.153390625,
+        "max": 4.5583671875,
+        "p90": 4.47033203125
+       },
+       "candidate": {
+        "n": 21,
+        "median": 2.7362265625,
+        "q1": 2.66784765625,
+        "q3": 2.776326171875,
+        "iqr": 0.10847851562499988,
+        "min": 2.555111328125,
+        "max": 3.0242265625,
+        "p90": 2.846220703125
+       },
+       "ci": {
+        "ratio": 0.6423691416602627,
+        "low": 0.6164401609492403,
+        "high": 0.6524684714200849,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 64,
+       "batchesPerSample": 512,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 6.908330078125,
+        "q1": 6.762232421875,
+        "q3": 7.053587890625,
+        "iqr": 0.29135546874999996,
+        "min": 6.656466796875,
+        "max": 7.373470703125,
+        "p90": 7.21987109375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 3.91962890625,
+        "q1": 3.798521484375,
+        "q3": 4.0150078125,
+        "iqr": 0.21648632812500024,
+        "min": 3.683962890625,
+        "max": 4.269033203125,
+        "p90": 4.2208828125
+       },
+       "ci": {
+        "ratio": 0.567377189845253,
+        "low": 0.5498465535691315,
+        "high": 0.5813423210153336,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 256,
+       "batchesPerSample": 128,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 16.67359375,
+        "q1": 16.5346171875,
+        "q3": 17.26203125,
+        "iqr": 0.7274140624999994,
+        "min": 16.005796875,
+        "max": 18.2326640625,
+        "p90": 17.417109375
+       },
+       "candidate": {
+        "n": 21,
+        "median": 8.5071171875,
+        "q1": 8.4281796875,
+        "q3": 8.9538125,
+        "iqr": 0.5256328124999996,
+        "min": 8.157734375,
+        "max": 9.7019765625,
+        "p90": 9.66875
+       },
+       "ci": {
+        "ratio": 0.5102149731517839,
+        "low": 0.49386288679572804,
+        "high": 0.5357634576903431,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 1024,
+       "batchesPerSample": 32,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 67.665125,
+        "q1": 67.0050625,
+        "q3": 70.4169375,
+        "iqr": 3.411875000000009,
+        "min": 53.37325,
+        "max": 82.29665625,
+        "p90": 70.8180625
+       },
+       "candidate": {
+        "n": 21,
+        "median": 26.143125,
+        "q1": 25.35346875,
+        "q3": 27.59153125,
+        "iqr": 2.238062499999998,
+        "min": 24.54375,
+        "max": 29.22690625,
+        "p90": 28.57290625
+       },
+       "ci": {
+        "ratio": 0.38636040353136125,
+        "low": 0.37116980736953403,
+        "high": 0.40519888555448136,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      },
+      {
+       "x": 4096,
+       "batchesPerSample": 8,
+       "checksumsEqual": true,
+       "reference": {
+        "n": 21,
+        "median": 303.67025,
+        "q1": 292.974,
+        "q3": 314.28075,
+        "iqr": 21.306750000000022,
+        "min": 269.702625,
+        "max": 333.442125,
+        "p90": 324.4935
+       },
+       "candidate": {
+        "n": 21,
+        "median": 94.10025,
+        "q1": 91.058125,
+        "q3": 102.042875,
+        "iqr": 10.984749999999991,
+        "min": 87.713,
+        "max": 114.741125,
+        "p90": 110.592875
+       },
+       "ci": {
+        "ratio": 0.3098764202288502,
+        "low": 0.2991535826030035,
+        "high": 0.3306402634795037,
+        "resamples": 2000,
+        "confidence": 0.95
+       }
+      }
+     ],
+     "breakEven": {
+      "established": false,
+      "reason": "The alternative is reliably faster from 16 upwards, but the interval at 4 includes parity, so the crossing cannot be located more precisely than “at or below 16”.",
+      "upper": 16
+     }
+    }
+   ],
+   "comparisons": {
+    "map-index": {
+     "label": "Median time per batch at 256 products and 4 lookups per edit",
+     "direction": "lower",
+     "baseline": 0.492,
+     "value": 5.889,
+     "significant": true
+    }
+   },
+   "checksumMismatches": [],
+   "method": "Dart AOT executable. Each sample times a calibrated number of batches (one edit, then k lookups of seeded random ids) for both implementations, alternating which runs first. 21 samples per point after a warm-up run. Ratios are candidate ÷ reference medians with 2,000-resample percentile bootstrap intervals.",
+   "environment": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\" · linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026 · 4 logical processors",
+   "rerun": "node scripts/run.mjs --lab break-even --lookups 1,4,16,64,256 --samples 21"
+  }
+ },
+ "sources": [
+  {
+   "path": "lib/break_even/scan_catalogue.dart",
+   "sha256": "745b638e217716c2c8b682f16aab557bb7eb9bcf13ffbed0e1f392790f3e74c7",
+   "content": "import 'product.dart';\n\n/// Baseline: every lookup scans the list.\nclass ScanCatalogue implements Catalogue {\n  ScanCatalogue(Iterable<Product> products) : items = List.of(products);\n\n  @override\n  final List<Product> items;\n\n  @override\n  Product? find(int id) {\n    for (final product in items) {\n      if (product.id == id) return product;\n    }\n    return null;\n  }\n\n  @override\n  void replace(Product product) {\n    final index = items.indexWhere((p) => p.id == product.id);\n    if (index >= 0) items[index] = product;\n  }\n\n  @override\n  void add(Product product) => items.add(product);\n}\n"
+  },
+  {
+   "path": "lib/break_even/indexed_catalogue.dart",
+   "sha256": "21179bc996c22a24d92af17e3bb112013fbe97507a0ac757ea9d94395e4a5198",
+   "content": "import 'product.dart';\n\n/// Alternative: lookups use a Map from id to product, rebuilt lazily after\n/// every change.\nclass IndexedCatalogue implements Catalogue {\n  IndexedCatalogue(Iterable<Product> products) : items = List.of(products);\n\n  @override\n  final List<Product> items;\n\n  Map<int, Product>? _index;\n\n  @override\n  Product? find(int id) =>\n      (_index ??= {for (final product in items) product.id: product})[id];\n\n  @override\n  void replace(Product product) {\n    final index = items.indexWhere((p) => p.id == product.id);\n    if (index >= 0) items[index] = product;\n    _index = null;\n  }\n\n  @override\n  void add(Product product) {\n    items.add(product);\n    _index = null;\n  }\n}\n"
+  },
+  {
+   "path": "lib/break_even/product.dart",
+   "sha256": "e7d78b34fae968d5682d63d857d53beacad8a1298aeaf25cb418f0828b93443c",
+   "content": "/// A catalogue entry. Pure Dart, so the AOT benchmark can use it without\n/// Flutter.\nclass Product {\n  const Product(this.id, this.name, this.price);\n\n  final int id;\n  final String name;\n  final int price;\n}\n\n/// The operations both catalogue implementations provide.\nabstract interface class Catalogue {\n  List<Product> get items;\n\n  /// The product with [id], or null.\n  Product? find(int id);\n\n  /// Replaces the first product whose id matches [product].\n  void replace(Product product);\n\n  void add(Product product);\n}\n"
+  },
+  {
+   "path": "lib/break_even/variants.dart",
+   "sha256": "bb3ff309c70be65d184ee186e632a2c2b4724c5d0865d1b528fb5a8014087b83",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'indexed_catalogue.dart';\nimport 'product.dart';\nimport 'scan_catalogue.dart';\n\nconst String experimentId = 'break-even';\n\nfinal Map<String, Catalogue Function(Iterable<Product>)> variants = {\n  'list-scan': ScanCatalogue.new,\n  'map-index': IndexedCatalogue.new,\n};\n\n/// Shows the price of the product a user looks up.\nclass PriceLookup extends StatefulWidget {\n  const PriceLookup({required this.catalogue, super.key});\n\n  final Catalogue catalogue;\n\n  @override\n  State<PriceLookup> createState() => PriceLookupState();\n}\n\nclass PriceLookupState extends State<PriceLookup> {\n  int? id;\n\n  void lookUp(int value) => setState(() => id = value);\n\n  void reprice(int value, int price) => setState(() {\n        final current = widget.catalogue.find(value);\n        if (current != null) widget.catalogue.replace(Product(value, current.name, price));\n      });\n\n  void add(Product product) => setState(() => widget.catalogue.add(product));\n\n  @override\n  Widget build(BuildContext context) {\n    final product = id == null ? null : widget.catalogue.find(id!);\n    return Column(\n      children: [\n        Text(id == null ? 'Nothing looked up' : product == null ? 'No product $id' : '${product.name}: £${product.price}'),\n        Text('${widget.catalogue.items.length} products'),\n      ],\n    );\n  }\n}\n\nWidget host(Catalogue catalogue, GlobalKey<PriceLookupState> key) =>\n    MaterialApp(home: Scaffold(body: PriceLookup(key: key, catalogue: catalogue)));\n"
+  },
+  {
+   "path": "test/break_even_test.dart",
+   "sha256": "99bc214436e4ea81613923177cb0f0649083817d6fd85e9e7f9c4ddd001fe86d",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/break_even/product.dart';\nimport 'package:what_if_labs/break_even/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nList<Product> catalogue() => [for (var i = 0; i < 8; i++) Product(i, 'Product $i', 100 + i)];\n\nFuture<Map<String, Object?>> run(WidgetTester tester, String variant) async {\n  final key = GlobalKey<PriceLookupState>();\n  Interaction act(String id, String label, void Function(PriceLookupState state) change) =>\n      Interaction(id, label, (t) async {\n        change(key.currentState!);\n        await t.pump();\n      });\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: 'standard',\n    app: host(variants[variant]!(catalogue()), key),\n    interactions: [\n      act('look-up', 'Look up product 3', (s) => s.lookUp(3)),\n      act('reprice', 'Change the price of product 3', (s) => s.reprice(3, 250)),\n      act('look-up', 'Look up product 7', (s) => s.lookUp(7)),\n      act('look-up', 'Look up a missing id', (s) => s.lookUp(99)),\n      act('add', 'Add product 8', (s) => s.add(const Product(8, 'Product 8', 180))),\n      act('look-up', 'Look up product 8', (s) => s.lookUp(8)),\n      act('look-up', 'Look up product 3 again', (s) => s.lookUp(3)),\n    ],\n    observe: (_) => {'visible': visibleText()},\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      await run(tester, variant);\n    });\n  }\n\n  test('[claim:index-matches-scan-for-unique-ids] both catalogues return the '\n      'same product for every id when ids are unique', () {\n    final products = catalogue();\n    final scan = variants['list-scan']!(products);\n    final index = variants['map-index']!(products);\n    for (var id = -1; id <= 9; id++) {\n      expect(identical(scan.find(id), index.find(id)), isTrue, reason: 'id $id');\n    }\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "list-scan": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "map-index": {
+        "status": "passed",
+        "detail": "Matched the baseline at 8 of 8 compared steps.",
+        "compared": 8
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "list-scan": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       },
+       "map-index": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       }
+      }
+     }
+    ],
+    "measures": {},
+    "divergence": {
+     "map-index": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "list-scan",
+     "map-index"
+    ]
+   }
+  },
+  "combined": [
+   {
+    "id": "visible-output",
+    "results": {
+     "list-scan": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "map-index": {
+      "status": "passed",
+      "detail": "Matched the baseline at 8 of 8 compared steps.",
+      "compared": 8,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "list-scan": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     },
+     "map-index": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
+  "claims": {
+   "index-matches-scan-for-unique-ids": {
+    "status": "passed",
+    "test": "[claim:index-matches-scan-for-unique-ids] both catalogues return the same product for every id when ids are unique"
+   }
+  },
+  "graph": [
+   {
+    "from": "index",
+    "to": "rebuild",
+    "label": "Every edit discards the index, so the next lookup rebuilds it",
+    "evidence": "inferred",
+    "source": "https://api.dart.dev/dart-core/Map-class.html",
+    "support": "inferred",
+    "note": "Statically inferred from the source; not executed."
+   },
+   {
+    "from": "index",
+    "to": "lookup",
+    "label": "Lookups hash the id instead of scanning",
+    "evidence": "documented",
+    "source": "https://api.dart.dev/dart-collection/LinkedHashMap-class.html",
+    "support": "documented",
+    "note": "Supported by framework or package documentation, not by this run."
+   },
+   {
+    "from": "rebuild",
+    "to": "batch",
+    "label": "Rebuild cost dominates for small n or small k",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "lookup",
+    "to": "batch",
+    "label": "Lookup savings grow with n and k",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "index",
+    "to": "batch",
+    "label": "Both strategies return the same product for unique ids",
+    "evidence": "test",
+    "claim": "index-matches-scan-for-unique-ids",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:index-matches-scan-for-unique-ids] both catalogues return the same product for every id when ids are unique"
+   },
+   {
+    "from": "batch",
+    "to": "frame",
+    "label": "Faster batches shorten frames only if lookups are a visible share of the frame",
+    "evidence": "hypothetical",
+    "needed": "A profile-mode timeline of the real screen showing the share of frame time spent in find.",
+    "support": "hypothetical",
+    "note": "A profile-mode timeline of the real screen showing the share of frame time spent in find."
+   }
+  ],
+  "outcomes": {
+   "list-scan": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "map-index": {
+    "class": "performance-regression",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Median time per batch at 256 products and 4 lookups per edit rose from 0.492 to 5.889."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "original-preferable",
+   "viable": [],
+   "text": "No alternative both preserved the essential contracts and improved the primary measure, so the original implementation remains preferable under the tested conditions."
+  }
+ }
+}

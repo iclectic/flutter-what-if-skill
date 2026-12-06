@@ -48,7 +48,7 @@ function applyChrome() {
 }
 
 function variantPalette(experiment) {
-  return Object.fromEntries(experiment.variants.map((variant, index) => [variant.id, `var(--v${index % 5})`]));
+  return Object.fromEntries(experiment.variants.map((variant, index) => [variant.id, `var(--v${index % 6})`]));
 }
 
 function context(record) {
@@ -78,7 +78,7 @@ function topbar() {
     records.map((record, index) => h('button', {
       class: 'lab-tab', role: 'tab', 'aria-selected': String(index === state.lab),
       on: { click: () => { state.lab = index; history.replaceState(null, '', `#lab-${record.experiment.id}`); render(); window.scrollTo({ top: 0 }); } },
-    }, record.experiment.laboratory ? h('span', { class: 'num' }, String(record.experiment.laboratory).padStart(2, '0')) : null, record.experiment.title))) : h('div', { class: 'lab-tabs' });
+    }, record.experiment.laboratory ? h('span', { class: 'num' }, String(record.experiment.laboratory).padStart(2, '0')) : null, record.experiment.title.replace(/ What-If$/, '')))) : h('div', { class: 'lab-tabs' });
   const depth = h('div', { class: 'segmented', role: 'group', 'aria-label': 'Explanation depth' },
     [['beginner', 'Beginner'], ['developer', 'Developer'], ['internals', 'Internals']].map(([id, label]) =>
       h('button', { 'aria-pressed': String(state.depth === id), on: { click: () => { state.depth = id; remember('depth', id); render(); } } }, label)));

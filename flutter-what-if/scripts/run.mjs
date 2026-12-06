@@ -8,10 +8,13 @@ import { assembleEvidence, collectArtifacts, collectSources, loadExperiment } fr
 import { flutterVersion, hostDescription } from '../experiment-engine/node/environment.mjs';
 import { execute, lockedVersions, parseTestReport } from '../experiment-engine/node/flutter.mjs';
 import { isolatePackage } from '../experiment-engine/node/isolate.mjs';
+import { runBenchmark } from '../experiment-engine/node/benchmark.mjs';
+import { summariseBenchmark } from '../experiment-engine/benchmark.mjs';
 
 const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const usage = `Usage:
   node scripts/run.mjs --lab ID [--out FILE] [--allow-network] [--timeout SECONDS] [--keep]
+                       [--sizes 4,16,64] [--lookups 1,4] [--samples 21] [--skip-benchmark]
   node scripts/run.mjs --experiment FILE --package DIR [--out FILE] [--allow-network]
   node scripts/run.mjs --list
 
@@ -22,6 +25,7 @@ const { values } = parseArgs({ options: {
   lab: { type: 'string' }, experiment: { type: 'string' }, package: { type: 'string' },
   out: { type: 'string' }, timeout: { type: 'string', default: '900' },
   'allow-network': { type: 'boolean' }, keep: { type: 'boolean' }, list: { type: 'boolean' },
+  sizes: { type: 'string' }, lookups: { type: 'string' }, samples: { type: 'string' }, 'skip-benchmark': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 } });
 
@@ -87,6 +91,12 @@ async function main() {
     const { traces, artifacts, problems } = collectArtifacts(outDir, experiment.id);
 
     const verification = await verifyRegressionTests(artifacts, isolation.packageDir, timeoutMs, commands);
+    if (experiment.benchmark && !values['skip-benchmark']) {
+      log('Compiling and running the benchmark …');
+      const { raw, args } = await runBenchmark(experiment, isolation.packageDir, { sizes: values.sizes, lookups: values.lookups, samples: values.samples, timeoutMs, commands });
+      const rerun = `node scripts/run.mjs --lab ${experiment.id} --lookups ${args[3]} --samples ${args[5]}`;
+      artifacts.benchmark = summariseBenchmark(raw, experiment, { command: rerun });
+    }
     const run = {
       ...base,
       status: test.timedOut ? 'timed-out' : Object.keys(traces).length ? 'executed' : 'failed',

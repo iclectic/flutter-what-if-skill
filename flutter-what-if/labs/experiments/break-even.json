@@ -1,0 +1,117 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "break-even",
+  "laboratory": 5,
+  "title": "Optimisation Break-Even What-If",
+  "question": "Would indexing the product catalogue by id in a Map make price lookups faster?",
+  "summary": "A price screen finds products with a linear scan. A Map index answers each lookup in constant time but is rebuilt after every edit. Whether that pays off depends on the catalogue size and on how many lookups follow each edit, so both are measured instead of assumed.",
+  "mode": "break-even",
+  "levels": {
+    "beginner": "Searching a list checks items one by one. A lookup table finds an item straight away, but it must be rebuilt whenever the list changes. For small lists, or when you change things more often than you look them up, rebuilding costs more than it saves.",
+    "developer": "The scan is O(n) per lookup; the index is O(n) per edit plus O(1) per lookup. With k lookups per edit the index wins when k·n/2 scan comparisons cost more than one rebuild. The constants — hashing, allocation, cache behaviour — decide where that happens, so the crossing is measured per k across sizes.",
+    "internals": "IndexedCatalogue builds a LinkedHashMap from a collection-for literal after each invalidation, allocating a new table and hashing every id; ScanCatalogue walks a growable list with an int comparison per element. Both pay the same O(n) indexWhere inside replace. The benchmark is compiled ahead of time, calibrates batches per sample to at least 2 ms, warms up, alternates run order and reports medians with bootstrap intervals."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Replacing the linear scan with a lazily rebuilt Map index will make each edit-and-lookups batch faster at the screen's operating point of 256 products and 4 lookups per edit.",
+    "intervention": "Answer find(id) from a Map built on demand and discarded on every edit.",
+    "expected": "The index is slower for tiny catalogues and single lookups, and faster above some size that falls as lookups per edit rise.",
+    "independent": ["Lookup strategy (scan or Map index)", "Catalogue size n", "Lookups per edit k"],
+    "dependent": ["Median time per batch of one edit and k lookups", "The prices returned (checksum)"],
+    "controlled": ["The same seeded edit and lookup sequences for both strategies", "Dart 3.14.2 AOT on one machine", "Alternating run order per sample", "Calibrated batches per sample, identical for both strategies"],
+    "constraints": ["Product ids are unique; Laboratory 6 examines what happens when they are not"],
+    "confounders": ["Other processes on a shared machine add noise; intervals widen rather than being hidden", "A JIT or debug build would give different constants; only AOT is measured", "Memory for the index is not measured"],
+    "acceptance": ["Both strategies return identical results", "The interval for the time ratio at the operating point excludes 1 and lies below it"],
+    "falsification": ["The interval at the operating point includes or exceeds 1", "Any checksum differs between strategies"],
+    "assumptions": ["Edits do not change the set of ids"]
+  },
+  "baseline": "list-scan",
+  "variants": [
+    { "id": "list-scan", "label": "List scan", "summary": "The original code. find walks the list.", "files": ["lib/break_even/scan_catalogue.dart"], "variables": 0 },
+    {
+      "id": "map-index", "label": "Map index", "summary": "find reads a Map that is rebuilt lazily after each edit.",
+      "intervention": "Lazily rebuilt Map<int, Product> index", "hypothesis": "Faster lookups outweigh rebuild cost at the operating point.",
+      "files": ["lib/break_even/indexed_catalogue.dart"], "variables": 1, "attribution": "One variable changed: the lookup strategy.",
+      "costs": ["Holds a second reference to every product while the index is valid.", "Duplicate ids resolve to the last product instead of the first (see Laboratory 6)."]
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Price screen",
+      "description": "Behavioural check on the screen: lookups, a price change, a missing id and an added product.",
+      "interactions": [
+        { "id": "look-up", "label": "Look up product 3" },
+        { "id": "reprice", "label": "Change the price of product 3" },
+        { "id": "look-up", "label": "Look up product 7" },
+        { "id": "look-up", "label": "Look up a missing id" },
+        { "id": "add", "label": "Add product 8" },
+        { "id": "look-up", "label": "Look up product 8" },
+        { "id": "look-up", "label": "Look up product 3 again" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "The screen shows the same text after every interaction", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "benchmark": {
+    "entry": "benchmark/break_even.dart",
+    "reference": "list-scan",
+    "candidate": "map-index",
+    "sizes": [4, 16, 64, 256, 1024, 4096],
+    "lookups": [1, 4, 16, 64, 256],
+    "samples": 21,
+    "seed": 20261206,
+    "operatingPoint": { "n": 256, "lookups": 4 },
+    "title": "Where the index starts to pay",
+    "description": "Each line is one lookup rate. Below the parity line the Map index is faster; above it the scan is. Shaded bands are 95% intervals, and only measured sizes are plotted."
+  },
+  "graph": {
+    "nodes": [
+      { "id": "index", "label": "Map index", "detail": "Built lazily, discarded on every edit", "layer": 0 },
+      { "id": "rebuild", "label": "Rebuild cost", "detail": "Hash every id after each edit", "layer": 1 },
+      { "id": "lookup", "label": "Lookup cost", "detail": "Constant per lookup", "layer": 1 },
+      { "id": "batch", "label": "Time per batch", "detail": "One edit and k lookups", "layer": 2 },
+      { "id": "frame", "label": "Frame time", "detail": "UI-thread work in the screen", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "index", "to": "rebuild", "label": "Every edit discards the index, so the next lookup rebuilds it", "evidence": "inferred", "source": "https://api.dart.dev/dart-core/Map-class.html" },
+      { "from": "index", "to": "lookup", "label": "Lookups hash the id instead of scanning", "evidence": "documented", "source": "https://api.dart.dev/dart-collection/LinkedHashMap-class.html" },
+      { "from": "rebuild", "to": "batch", "label": "Rebuild cost dominates for small n or small k", "evidence": "observed" },
+      { "from": "lookup", "to": "batch", "label": "Lookup savings grow with n and k", "evidence": "observed" },
+      { "from": "index", "to": "batch", "label": "Both strategies return the same product for unique ids", "evidence": "test", "claim": "index-matches-scan-for-unique-ids" },
+      { "from": "batch", "to": "frame", "label": "Faster batches shorten frames only if lookups are a visible share of the frame", "evidence": "hypothetical", "needed": "A profile-mode timeline of the real screen showing the share of frame time spent in find." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness (unique ids)", "basis": "contracts", "contracts": ["visible-output", "no-framework-errors"] },
+    {
+      "id": "memory", "label": "Extra memory", "basis": "assessment",
+      "assessments": {
+        "list-scan": { "rank": 0, "note": "None." },
+        "map-index": { "rank": 2, "note": "One map entry per product while the index is valid. Not measured." }
+      }
+    },
+    {
+      "id": "duplicates", "label": "Behaviour with duplicate ids", "basis": "assessment",
+      "assessments": {
+        "list-scan": { "rank": 0, "note": "Returns the first match." },
+        "map-index": { "rank": 3, "note": "Returns the last match; see Laboratory 6." }
+      }
+    }
+  ],
+  "test": "test/break_even_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "Map class (Dart API)", "url": "https://api.dart.dev/dart-core/Map-class.html" },
+    { "title": "dart compile (Dart docs)", "url": "https://dart.dev/tools/dart-compile" },
+    { "title": "benchmark_harness (Dart team)", "url": "https://pub.dev/packages/benchmark_harness" },
+    { "title": "Efron and Tibshirani, An Introduction to the Bootstrap (1993)", "url": "https://doi.org/10.1201/9780429246593" }
+  ],
+  "limitations": [
+    "Measured on one machine in one session. Another device, especially a phone, will move the crossing.",
+    "Memory use and garbage-collection pauses were not measured.",
+    "Only the sizes listed were measured. The report never interpolates between them or extrapolates beyond them."
+  ]
+}

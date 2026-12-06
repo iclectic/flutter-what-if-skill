@@ -119,5 +119,12 @@ export function validateExperimentReferences(experiment) {
     if (!variants.has(experiment.counterexample.variant)) errors.push('Counterexample search names an unknown variant');
     if (!contracts.has(experiment.counterexample.contract)) errors.push('Counterexample search names an unknown contract');
   }
+  if (experiment.benchmark) {
+    const { reference, candidate, sizes, lookups, operatingPoint } = experiment.benchmark;
+    if (!variants.has(reference) || !variants.has(candidate)) errors.push('Benchmark names an unknown variant');
+    if (reference === candidate) errors.push('Benchmark reference and candidate must differ');
+    if (!sizes.includes(operatingPoint.n) || !lookups.includes(operatingPoint.lookups)) errors.push('Benchmark operating point must be one of the measured sizes and lookup counts');
+    if (sizes.some((size, index) => index && size <= sizes[index - 1])) errors.push('Benchmark sizes must be strictly increasing');
+  }
   return errors;
 }
