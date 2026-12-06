@@ -3756,7 +3756,7 @@
    "viable": [
     "latest-token"
    ],
-   "text": "The original implementation fails essential contracts that Latest-request token passes, without breaking any contract the original passes. Weigh the listed trade-offs before adopting it."
+   "text": "The original implementation fails essential contracts that Latest-request token passes, without breaking any contract the original passes. Weigh the listed trade-offs against your application's requirements before adopting it."
   }
  }
 }

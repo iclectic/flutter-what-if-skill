@@ -1,6 +1,6 @@
 {
  "schema": "what-if/evidence@1",
- "id": "provider-subscription--2026-12-06T23-14-21-598Z",
+ "id": "provider-subscription--2026-12-06T23-38-04-665Z",
  "experiment": {
   "schema": "what-if/experiment@1",
   "id": "provider-subscription",
@@ -471,7 +471,7 @@
   ]
  },
  "run": {
-  "capturedAt": "2026-12-06T23:14:21.598Z",
+  "capturedAt": "2026-12-06T23:38:04.665Z",
   "host": {
    "os": "Linux 6.18.66+ (x64)",
    "cpu": "Intel(R) Xeon(R) Processor",
@@ -479,9 +479,9 @@
    "memoryGiB": 16,
    "node": "v22.23.5",
    "loadAverage": [
-    0.08,
-    0.11,
-    0.08
+    0.29,
+    0.26,
+    0.2
    ]
   },
   "reproduce": [
@@ -492,7 +492,8 @@
   "status": "executed",
   "isolation": {
    "strategy": "temporary-copy",
-   "originalModified": false
+   "originalModified": false,
+   "skippedLinks": []
   },
   "environment": {
    "flutter": {
@@ -512,12 +513,12 @@
    {
     "command": "flutter pub get --offline",
     "code": 0,
-    "durationMs": 270
+    "durationMs": 301
    },
    {
     "command": "flutter test test/provider_subscription_test.dart --reporter json",
     "code": 0,
-    "durationMs": 6950,
+    "durationMs": 7640,
     "timedOut": false
    }
   ],
@@ -526,61 +527,61 @@
     "name": "workload standard runs against watch-all",
     "result": "success",
     "skipped": false,
-    "timeMs": 5659
+    "timeMs": 6264
    },
    {
     "name": "workload standard runs against select-count",
     "result": "success",
     "skipped": false,
-    "timeMs": 5754
+    "timeMs": 6358
    },
    {
     "name": "workload standard runs against select-mutable-list",
     "result": "success",
     "skipped": false,
-    "timeMs": 5818
+    "timeMs": 6422
    },
    {
     "name": "workload standard runs against select-immutable-list",
     "result": "success",
     "skipped": false,
-    "timeMs": 5880
+    "timeMs": 6484
    },
    {
     "name": "workload standard runs against consumer-child",
     "result": "success",
     "skipped": false,
-    "timeMs": 5940
+    "timeMs": 6546
    },
    {
     "name": "[claim:watch-rebuilds-on-any-notification] a widget that watches the model rebuilds for changes it does not display",
     "result": "success",
     "skipped": false,
-    "timeMs": 5996
+    "timeMs": 6605
    },
    {
     "name": "[claim:select-filters-notifications] select rebuilds only when the selected value changes",
     "result": "success",
     "skipped": false,
-    "timeMs": 6051
+    "timeMs": 6663
    },
    {
     "name": "[claim:mutable-selection-is-stale] selecting a list that is mutated in place never reports a change",
     "result": "success",
     "skipped": false,
-    "timeMs": 6104
+    "timeMs": 6720
    },
    {
     "name": "[claim:copy-on-write-restores-select] replacing the list makes the selected value change",
     "result": "success",
     "skipped": false,
-    "timeMs": 6160
+    "timeMs": 6780
    },
    {
     "name": "[claim:consumer-child-is-reused] Consumer rebuilds its builder and reuses the child it was given",
     "result": "success",
     "skipped": false,
-    "timeMs": 6212
+    "timeMs": 6839
    }
   ],
   "problems": []
@@ -1281,9 +1282,9 @@
         "seq": 16,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1291,9 +1292,9 @@
         "seq": 17,
         "type": "build",
         "tUs": 0,
-        "label": "GiftWrapLine",
-        "element": 4,
-        "widget": 4,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        }
@@ -1478,9 +1479,9 @@
         "seq": 5,
         "type": "build",
         "tUs": 0,
-        "label": "CartBadge",
-        "element": 1,
-        "widget": 1,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1488,21 +1489,21 @@
         "seq": 6,
         "type": "build",
         "tUs": 0,
-        "label": "BadgeIcon",
-        "element": 2,
-        "widget": 6,
-        "sameConfiguration": false,
-        "cause": "parent"
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 7,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
        }
       ],
       "observations": {
@@ -1531,9 +1532,9 @@
         "seq": 8,
         "type": "build",
         "tUs": 0,
-        "label": "CartBadge",
-        "element": 1,
-        "widget": 1,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1541,21 +1542,21 @@
         "seq": 9,
         "type": "build",
         "tUs": 0,
-        "label": "BadgeIcon",
-        "element": 2,
-        "widget": 7,
-        "sameConfiguration": false,
-        "cause": "parent"
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 10,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
        }
       ],
       "observations": {
@@ -1629,9 +1630,9 @@
         "seq": 13,
         "type": "build",
         "tUs": 0,
-        "label": "CartBadge",
-        "element": 1,
-        "widget": 1,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1639,21 +1640,21 @@
         "seq": 14,
         "type": "build",
         "tUs": 0,
-        "label": "BadgeIcon",
-        "element": 2,
-        "widget": 8,
-        "sameConfiguration": false,
-        "cause": "parent"
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 15,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
        }
       ],
       "observations": {
@@ -1684,9 +1685,9 @@
         "seq": 16,
         "type": "build",
         "tUs": 0,
-        "label": "GiftWrapLine",
-        "element": 4,
-        "widget": 4,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1694,9 +1695,9 @@
         "seq": 17,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
         "sameConfiguration": true,
         "cause": "scheduled"
        }
@@ -1729,9 +1730,9 @@
         "seq": 18,
         "type": "build",
         "tUs": 0,
-        "label": "CartBadge",
-        "element": 1,
-        "widget": 1,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1739,21 +1740,21 @@
         "seq": 19,
         "type": "build",
         "tUs": 0,
-        "label": "BadgeIcon",
-        "element": 2,
-        "widget": 9,
-        "sameConfiguration": false,
-        "cause": "parent"
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 20,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
        }
       ],
       "observations": {
@@ -1948,9 +1949,9 @@
         "seq": 7,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
         "sameConfiguration": true,
         "cause": "scheduled"
        },
@@ -1958,9 +1959,9 @@
         "seq": 8,
         "type": "build",
         "tUs": 0,
-        "label": "CouponLine",
-        "element": 3,
-        "widget": 3,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
         "sameConfiguration": true,
         "cause": "scheduled"
        }
@@ -2204,16 +2205,6 @@
         "seq": 5,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 6,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2221,7 +2212,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 7,
+        "seq": 6,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2229,6 +2220,16 @@
         "widget": 6,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        }
       ],
       "observations": {
@@ -2257,16 +2258,6 @@
         "seq": 8,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 9,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2274,7 +2265,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 10,
+        "seq": 9,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2282,6 +2273,16 @@
         "widget": 7,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        }
       ],
       "observations": {
@@ -2311,16 +2312,6 @@
         "seq": 11,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 12,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2328,7 +2319,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 13,
+        "seq": 12,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2336,6 +2327,16 @@
         "widget": 8,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 14,
@@ -2375,16 +2376,6 @@
         "seq": 15,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 16,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2392,7 +2383,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 17,
+        "seq": 16,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2400,6 +2391,16 @@
         "widget": 9,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        }
       ],
       "observations": {
@@ -2430,16 +2431,6 @@
         "seq": 18,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 19,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2447,7 +2438,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 20,
+        "seq": 19,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2455,6 +2446,16 @@
         "widget": 10,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        },
        {
         "seq": 21,
@@ -2495,16 +2496,6 @@
         "seq": 22,
         "type": "build",
         "tUs": 0,
-        "label": "ItemList",
-        "element": 5,
-        "widget": 5,
-        "sameConfiguration": true,
-        "cause": "scheduled"
-       },
-       {
-        "seq": 23,
-        "type": "build",
-        "tUs": 0,
         "label": "CartBadge",
         "element": 1,
         "widget": 1,
@@ -2512,7 +2503,7 @@
         "cause": "scheduled"
        },
        {
-        "seq": 24,
+        "seq": 23,
         "type": "build",
         "tUs": 0,
         "label": "BadgeIcon",
@@ -2520,6 +2511,16 @@
         "widget": 11,
         "sameConfiguration": false,
         "cause": "parent"
+       },
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
        }
       ],
       "observations": {

@@ -1,6 +1,6 @@
 {
  "schema": "what-if/evidence@1",
- "id": "keys-identity--2026-12-06T23-17-38-928Z",
+ "id": "keys-identity--2026-12-06T23-38-12-803Z",
  "experiment": {
   "schema": "what-if/experiment@1",
   "id": "keys-identity",
@@ -461,7 +461,7 @@
   ]
  },
  "run": {
-  "capturedAt": "2026-12-06T23:17:38.928Z",
+  "capturedAt": "2026-12-06T23:38:12.803Z",
   "host": {
    "os": "Linux 6.18.66+ (x64)",
    "cpu": "Intel(R) Xeon(R) Processor",
@@ -469,9 +469,9 @@
    "memoryGiB": 16,
    "node": "v22.23.5",
    "loadAverage": [
-    0.19,
-    0.14,
-    0.1
+    0.33,
+    0.26,
+    0.2
    ]
   },
   "reproduce": [
@@ -482,7 +482,8 @@
   "status": "executed",
   "isolation": {
    "strategy": "temporary-copy",
-   "originalModified": false
+   "originalModified": false,
+   "skippedLinks": []
   },
   "environment": {
    "flutter": {
@@ -502,12 +503,12 @@
    {
     "command": "flutter pub get --offline",
     "code": 0,
-    "durationMs": 269
+    "durationMs": 317
    },
    {
     "command": "flutter test test/keys_identity_test.dart --reporter json",
     "code": 0,
-    "durationMs": 7168,
+    "durationMs": 7968,
     "timedOut": false
    }
   ],
@@ -516,61 +517,61 @@
     "name": "workload standard runs against unkeyed",
     "result": "success",
     "skipped": false,
-    "timeMs": 5660
+    "timeMs": 6285
    },
    {
     "name": "workload standard runs against value-key",
     "result": "success",
     "skipped": false,
-    "timeMs": 5771
+    "timeMs": 6416
    },
    {
     "name": "workload standard runs against object-key",
     "result": "success",
     "skipped": false,
-    "timeMs": 5866
+    "timeMs": 6526
    },
    {
     "name": "workload standard runs against unique-key",
     "result": "success",
     "skipped": false,
-    "timeMs": 5962
+    "timeMs": 6636
    },
    {
     "name": "workload standard runs against index-key",
     "result": "success",
     "skipped": false,
-    "timeMs": 6044
+    "timeMs": 6728
    },
    {
     "name": "[claim:position-matching-moves-state] without keys, inserting above an expanded row moves its state to the task now at its position",
     "result": "success",
     "skipped": false,
-    "timeMs": 6122
+    "timeMs": 6818
    },
    {
     "name": "[claim:value-key-preserves-identity] a ValueKey of a stable id keeps the state with its task across insertion, reload and reordering",
     "result": "success",
     "skipped": false,
-    "timeMs": 6197
+    "timeMs": 6897
    },
    {
     "name": "[claim:object-key-resets-on-reload] an ObjectKey treats reloaded instances as new tasks and recreates every row State",
     "result": "success",
     "skipped": false,
-    "timeMs": 6273
+    "timeMs": 6988
    },
    {
     "name": "[claim:unique-key-recreates-state] a UniqueKey created in build recreates every row State whenever the list rebuilds",
     "result": "success",
     "skipped": false,
-    "timeMs": 6358
+    "timeMs": 7086
    },
    {
     "name": "[claim:index-key-equals-position] a key derived from the index matches rows by position, as no key does",
     "result": "success",
     "skipped": false,
-    "timeMs": 6426
+    "timeMs": 7160
    }
   ],
   "problems": []
@@ -1408,7 +1409,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 2,
+        "state": 3,
         "event": "dispose"
        },
        {
@@ -1416,7 +1417,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 4,
+        "state": 5,
         "event": "dispose"
        },
        {
@@ -1424,7 +1425,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 5,
+        "state": 2,
         "event": "dispose"
        },
        {
@@ -1432,7 +1433,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 3,
+        "state": 4,
         "event": "dispose"
        }
       ],
@@ -1879,7 +1880,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 3,
+        "state": 4,
         "event": "dispose"
        },
        {
@@ -1887,7 +1888,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 4,
+        "state": 3,
         "event": "dispose"
        },
        {
@@ -2013,7 +2014,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 5,
+        "state": 6,
         "event": "dispose"
        },
        {
@@ -2021,7 +2022,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 6,
+        "state": 5,
         "event": "dispose"
        },
        {
@@ -2029,7 +2030,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 7,
+        "state": 8,
         "event": "dispose"
        },
        {
@@ -2037,7 +2038,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 8,
+        "state": 7,
         "event": "dispose"
        }
       ],
@@ -2155,7 +2156,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 9,
+        "state": 11,
         "event": "dispose"
        },
        {
@@ -2163,7 +2164,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 12,
+        "state": 9,
         "event": "dispose"
        },
        {
@@ -2179,7 +2180,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 11,
+        "state": 12,
         "event": "dispose"
        }
       ],
@@ -2294,7 +2295,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 16,
+        "state": 15,
         "event": "dispose"
        },
        {
@@ -2302,7 +2303,7 @@
         "type": "lifecycle",
         "tUs": 0,
         "label": "TaskRow",
-        "state": 15,
+        "state": 16,
         "event": "dispose"
        }
       ],
@@ -4996,7 +4997,7 @@
    "viable": [
     "value-key"
    ],
-   "text": "The original implementation fails essential contracts that ValueKey(task.id) passes, without breaking any contract the original passes. Weigh the listed trade-offs before adopting it."
+   "text": "The original implementation fails essential contracts that ValueKey(task.id) passes, without breaking any contract the original passes. No trade-offs were recorded, but the result holds only for the tested workloads; review the evidence before adopting it."
   }
  }
 }

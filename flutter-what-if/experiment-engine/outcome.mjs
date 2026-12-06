@@ -123,8 +123,13 @@ export function concludeExperiment(experiment, outcomes) {
       : { class: 'insufficient-environment', viable: [], text: 'No alternative was executed. Run the experiment where Flutter is available before drawing a conclusion.' };
   }
   const fixing = viable.filter(variant => outcomes[variant.id].reasons.some(reason => reason.startsWith('Fixes a baseline failure')));
+  const pronoun = viable.length > 1 ? 'one' : 'it';
+  const tradeoffs = viable.some(variant => outcomes[variant.id].class === 'improvement-with-tradeoffs');
+  const advice = tradeoffs
+    ? `Weigh the listed trade-offs against your application's requirements before adopting ${pronoun}.`
+    : `No trade-offs were recorded, but the result holds only for the tested workloads; review the evidence before adopting ${pronoun}.`;
   const text = fixing.length === viable.length
-    ? `The original implementation fails essential contracts that ${listText(viable.map(variant => variant.label))} ${viable.length > 1 ? 'pass' : 'passes'}, without breaking any contract the original passes. Weigh the listed trade-offs before adopting ${viable.length > 1 ? 'one' : 'it'}.`
-    : `${listText(viable.map(variant => variant.label))} preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting ${viable.length > 1 ? 'one' : 'it'}.`;
+    ? `The original implementation fails essential contracts that ${listText(viable.map(variant => variant.label))} ${viable.length > 1 ? 'pass' : 'passes'}, without breaking any contract the original passes. ${advice}`
+    : `${listText(viable.map(variant => variant.label))} preserved the essential contracts and improved the primary measure in the tested scope. ${advice}`;
   return { class: 'alternatives-viable', viable: viable.map(variant => variant.id), text };
 }

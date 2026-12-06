@@ -1,6 +1,6 @@
 {
  "schema": "what-if/evidence@1",
- "id": "state-ownership--2026-12-06T23-10-31-131Z",
+ "id": "state-ownership--2026-12-06T23-37-56-439Z",
  "experiment": {
   "schema": "what-if/experiment@1",
   "id": "state-ownership",
@@ -489,7 +489,7 @@
   ]
  },
  "run": {
-  "capturedAt": "2026-12-06T23:10:31.131Z",
+  "capturedAt": "2026-12-06T23:37:56.439Z",
   "host": {
    "os": "Linux 6.18.66+ (x64)",
    "cpu": "Intel(R) Xeon(R) Processor",
@@ -497,9 +497,9 @@
    "memoryGiB": 16,
    "node": "v22.23.5",
    "loadAverage": [
-    0.1,
-    0.09,
-    0.07
+    0.23,
+    0.24,
+    0.19
    ]
   },
   "reproduce": [
@@ -510,7 +510,8 @@
   "status": "executed",
   "isolation": {
    "strategy": "temporary-copy",
-   "originalModified": false
+   "originalModified": false,
+   "skippedLinks": []
   },
   "environment": {
    "flutter": {
@@ -530,12 +531,12 @@
    {
     "command": "flutter pub get --offline",
     "code": 0,
-    "durationMs": 323
+    "durationMs": 316
    },
    {
     "command": "flutter test test/state_ownership_test.dart --reporter json",
     "code": 0,
-    "durationMs": 8869,
+    "durationMs": 7712,
     "timedOut": false
    }
   ],
@@ -544,55 +545,55 @@
     "name": "workload standard runs against parent-set-state",
     "result": "success",
     "skipped": false,
-    "timeMs": 7197
+    "timeMs": 6276
    },
    {
     "name": "workload standard runs against child-owned",
     "result": "success",
     "skipped": false,
-    "timeMs": 7322
+    "timeMs": 6389
    },
    {
     "name": "workload standard runs against parent-notifier",
     "result": "success",
     "skipped": false,
-    "timeMs": 7427
+    "timeMs": 6467
    },
    {
     "name": "workload standard runs against stable-sibling",
     "result": "success",
     "skipped": false,
-    "timeMs": 7523
+    "timeMs": 6557
    },
    {
     "name": "[claim:owner-set-state-schedules-owner] setState schedules the owning State and parents update children with new configurations",
     "result": "success",
     "skipped": false,
-    "timeMs": 7616
+    "timeMs": 6639
    },
    {
     "name": "[claim:child-owned-narrows-scope] a child-owned setState rebuilds only the child",
     "result": "success",
     "skipped": false,
-    "timeMs": 7692
+    "timeMs": 6708
    },
    {
     "name": "[claim:removal-disposes-state] removing the child disposes its State and reinsertion creates a fresh State",
     "result": "success",
     "skipped": false,
-    "timeMs": 7773
+    "timeMs": 6783
    },
    {
     "name": "[claim:listenable-builder-narrows-scope] a ValueNotifier update rebuilds only the ValueListenableBuilder subtree",
     "result": "success",
     "skipped": false,
-    "timeMs": 7850
+    "timeMs": 6850
    },
    {
     "name": "[claim:identical-instance-skips-update] an identical child widget instance is not rebuilt by its parent",
     "result": "success",
     "skipped": false,
-    "timeMs": 7932
+    "timeMs": 6927
    }
   ],
   "problems": []
