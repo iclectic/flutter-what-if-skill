@@ -1,0 +1,158 @@
+// Loads generated reports in Chromium. Set CHROME_PATH to use an installed
+// Chrome; otherwise Playwright's own Chromium is used
+// (`npx playwright install chromium`). Set WHAT_IF_SCREENSHOTS to a directory
+// to also capture every laboratory at three sizes in both themes.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { maliciousRecord, recorded, recordedIds, skillRoot } from '../helpers.mjs';
+
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch { /* reported as a skip below */ }
+const skip = !chromium && 'playwright is not installed (npm install)';
+const { renderReport } = await import(join(skillRoot, 'scripts', 'report.mjs'));
+const { galleryIndex } = await import(join(skillRoot, 'scripts', 'gallery.mjs'));
+
+const dir = mkdtempSync(join(os.tmpdir(), 'what-if-browser-'));
+let browser;
+const files = {};
+
+before(async () => {
+  if (skip) return;
+  const records = recordedIds.map(recorded);
+  files.all = join(dir, 'all.html');
+  writeFileSync(files.all, await renderReport(records));
+  files.hostile = join(dir, 'hostile.html');
+  writeFileSync(files.hostile, await renderReport([await maliciousRecord('state-ownership'), await maliciousRecord('async-race')]));
+  files.gallery = join(dir, 'index.html');
+  writeFileSync(files.gallery, galleryIndex([await maliciousRecord('keys-identity'), ...records]));
+  browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+});
+
+after(async () => {
+  await browser?.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function open(file, { hash = '', ...options } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
+  const errors = [];
+  const dialogs = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  page.on('console', message => message.type() === 'error' && errors.push(message.text()));
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss(); });
+  page.on('request', request => {
+    if (!/^(file|data|blob):/.test(request.url())) errors.push(`network request to ${request.url()}`);
+  });
+  await page.goto(`file://${file}${hash}`);
+  await page.locator('main section').first().waitFor();
+  return { page, errors, dialogs };
+}
+
+const expectedSections = {
+  'state-ownership': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
+  'async-race': ['hypothesis', 'replay', 'counterexample', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
+  'break-even': ['hypothesis', 'replay', 'break-even', 'contracts', 'graph', 'tradeoffs', 'source', 'evidence'],
+};
+
+test('every laboratory renders without errors or network access', { skip }, async () => {
+  const { page, errors } = await open(files.all);
+  for (const id of recordedIds) {
+    await page.locator('.lab-tab', { hasText: recorded(id).experiment.title.replace(/ What-If$/, '') }).click();
+    await page.locator('main h1').waitFor();
+    const sections = await page.$$eval('main section[id]', nodes => nodes.map(node => node.id));
+    if (expectedSections[id]) assert.deepEqual(sections, expectedSections[id], id);
+    assert.ok(sections.includes('evidence'), id);
+    assert.equal(new URL(page.url()).hash.split('/')[0], `#lab-${id}`);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('hostile evidence is displayed as text and never executes', { skip }, async () => {
+  const { page, errors, dialogs } = await open(files.hostile, { hash: '#lab-async-race' });
+  const pwned = () => page.evaluate(() => window.__whatIfPwned ?? null);
+  assert.equal(await pwned(), null);
+  await page.getByRole('button', { name: /next/i }).first().click();
+  await page.getByRole('button', { name: /next/i }).first().click();
+  for (const tab of await page.locator('.source-tab').all()) await tab.click();
+  for (const button of await page.locator('#contracts td button').all()) await button.click();
+  for (const edge of await page.locator('#graph .gedge').all()) { await edge.focus(); await page.keyboard.press('Enter'); }
+  await page.getByRole('button', { name: 'Internals' }).click();
+  await page.locator('.lab-tab').first().click();
+  await page.getByRole('button', { name: /next/i }).first().click();
+  assert.equal(await pwned(), null);
+  assert.deepEqual(dialogs, []);
+  assert.equal(await page.locator('main img, main iframe, main script').count(), 0);
+  assert.equal(await page.locator('[onerror], [onload], [onclick]').count(), 0);
+  assert.ok(await page.getByText('window.__whatIfPwned', { exact: false }).first().isVisible(), 'payloads are shown as text');
+  const hrefs = await page.$$eval('a[href]', anchors => anchors.map(anchor => anchor.getAttribute('href')));
+  assert.ok(hrefs.every(href => href.startsWith('#') || href.startsWith('https://')), hrefs.join(' '));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the gallery is static and escapes hostile records', { skip }, async () => {
+  const { page, errors, dialogs } = await open(files.gallery);
+  assert.equal(await page.evaluate(() => window.__whatIfPwned ?? null), null);
+  assert.equal(await page.locator('script').count(), 0);
+  assert.equal(await page.locator('.card').count(), recordedIds.length + 1);
+  assert.deepEqual(dialogs, []);
+  assert.deepEqual(errors.filter(error => !error.includes('network request')), []);
+  await page.close();
+});
+
+test('keyboard users can reach and operate every control', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-state-ownership' });
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Skip to the experiment');
+  const unnamed = await page.$$eval('button, [role=button], input, select, a[href]', nodes => nodes
+    .filter(node => !(node.getAttribute('aria-label') || node.textContent.trim() || node.getAttribute('aria-labelledby') || node.closest('label') || node.id && document.querySelector(`label[for="${node.id}"]`)))
+    .map(node => node.outerHTML.slice(0, 120)));
+  assert.deepEqual(unnamed, []);
+  const ids = await page.$$eval('[id]', nodes => nodes.map(node => node.id));
+  assert.equal(new Set(ids).size, ids.length, 'element ids are unique');
+  const slider = page.locator('#replay input[type=range]');
+  const start = Number(await slider.inputValue());
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(Number(await slider.inputValue()), start + 1);
+  const depth = page.getByRole('button', { name: 'Beginner' });
+  await depth.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await depth.getAttribute('aria-pressed'), 'true');
+  await page.locator('#graph .gedge').first().focus();
+  await page.keyboard.press('Enter');
+  assert.ok((await page.locator('.inspector-detail h3').textContent()).length > 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('themes switch and reduced motion disables smooth scrolling', { skip }, async () => {
+  const { page } = await open(files.all, { colorScheme: 'dark', reducedMotion: 'reduce' });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
+  await page.locator('.topbar button[aria-label*="theme" i]').first().click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+  await page.close();
+});
+
+test('captures screenshots of every laboratory when requested', { skip: skip || (!process.env.WHAT_IF_SCREENSHOTS && 'WHAT_IF_SCREENSHOTS not set') }, async () => {
+  const out = process.env.WHAT_IF_SCREENSHOTS;
+  mkdirSync(out, { recursive: true });
+  const sizes = { desktop: [1440, 900], tablet: [834, 1112], mobile: [390, 844] };
+  for (const theme of ['light', 'dark']) {
+    for (const [name, [width, height]] of Object.entries(sizes)) {
+      for (const id of recordedIds) {
+        const { page, errors } = await open(files.all, { hash: `#lab-${id}`, viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce' });
+        await page.screenshot({ path: join(out, `${id}--${theme}-${name}.png`), fullPage: true });
+        assert.deepEqual(errors, [], `${id} ${theme} ${name}`);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(overflow <= 0, `${id} ${theme} ${name} scrolls horizontally by ${overflow}px`);
+        await page.close();
+      }
+    }
+  }
+});

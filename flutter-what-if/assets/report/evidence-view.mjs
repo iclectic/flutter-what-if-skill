@@ -43,7 +43,7 @@ export function mountEvidence(container, ctx) {
         h('dt', { class: 'depth-internals' }, 'Mode'), h('dd', { class: 'depth-internals' }, Object.values(record.traces ?? {})[0] ? Object.values(Object.values(record.traces)[0])[0].capture.mode : 'n/a'),
         h('dt', { class: 'depth-internals' }, 'Capture scope'), h('dd', { class: 'depth-internals' }, Object.values(record.traces ?? {})[0] ? Object.values(Object.values(record.traces)[0])[0].capture.scope : 'n/a')),
       h('p', { class: 'label', style: { 'margin-top': '18px' } }, 'Reproduce'),
-      h('div', { style: { display: 'grid', gap: '6px', 'margin-top': '8px' } }, commands)),
+      h('div', { style: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', gap: '6px', 'margin-top': '8px' } }, commands)),
     h('div', { class: 'card card-pad' },
       h('p', { class: 'label' }, 'Evidence classification'),
       h('dl', { class: 'facts', style: { 'margin-top': '10px' } }, classification.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
