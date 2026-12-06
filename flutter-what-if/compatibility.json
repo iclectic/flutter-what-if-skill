@@ -1,0 +1,31 @@
+{
+  "schema": "what-if/compatibility@1",
+  "skill": "flutter-what-if",
+  "version": "0.1.0",
+  "statuses": {
+    "verified": "Exercised by the repository's automated tests or recorded labs at this version.",
+    "documented": "Follows the vendor's published instructions; not exercised end to end by this project.",
+    "unverified": "Expected to work but not checked."
+  },
+  "runtimes": [
+    { "name": "Node.js", "constraint": ">=22", "verified": ["22.23.5"], "status": "verified", "use": "Engine, report and scripts. Built-in modules only." },
+    { "name": "Flutter", "constraint": ">=3.35.0", "verified": ["3.50.2"], "status": "verified", "use": "Probe, labs and experiments in user projects." },
+    { "name": "Dart", "constraint": "^3.9.0", "verified": ["3.14.2"], "status": "verified", "use": "Bundled static analyser." }
+  ],
+  "packages": [
+    { "name": "provider", "pinned": "6.1.5+1", "status": "verified", "evidence": "labs/test/provider_subscription_test.dart" },
+    { "name": "analyzer", "pinned": "14.7.0", "status": "verified", "evidence": "analysis/test/what_if_analysis_test.dart" },
+    { "name": "flutter_riverpod", "pinned": null, "status": "unverified", "evidence": null, "note": "Static analysis recognises watch and select calls; no recorded lab." },
+    { "name": "flutter_bloc", "pinned": null, "status": "unverified", "evidence": null, "note": "Static analysis recognises Bloc and Cubit models; no recorded lab." }
+  ],
+  "browsers": [
+    { "name": "Chromium (Google Chrome)", "status": "verified", "evidence": "tests/browser/report.test.mjs", "note": "Reports use standard ES modules, import maps and CSS custom properties. Other current browsers are unverified." }
+  ],
+  "agents": [
+    { "name": "Cursor", "path": "~/.cursor/skills/flutter-what-if", "status": "documented" },
+    { "name": "Codex", "path": "~/.agents/skills/flutter-what-if", "status": "documented", "metadata": "agents/openai.yaml" },
+    { "name": "Claude Code", "path": "~/.claude/skills/flutter-what-if", "status": "documented" },
+    { "name": "Claude web and desktop", "path": "dist/flutter-what-if.zip (upload)", "status": "documented", "note": "Running experiments needs Flutter in the session, which hosted chat environments usually lack; the agent should then produce static analysis and a not-executed record." },
+    { "name": "Grok Build", "path": "~/.agents/skills/flutter-what-if", "status": "documented" }
+  ]
+}

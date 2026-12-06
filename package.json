@@ -9,13 +9,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test 'tests/{engine,report,scripts}/*.test.mjs'",
+    "test": "node --test 'tests/{engine,report,scripts,tools}/*.test.mjs'",
     "test:browser": "node --test 'tests/browser/*.test.mjs'",
     "test:dart": "cd flutter-what-if/probe && flutter test && cd ../labs && flutter test && cd ../analysis && dart test",
     "validate": "node flutter-what-if/scripts/validate.mjs --strict flutter-what-if/labs/experiments/*.json flutter-what-if/assets/recorded/*.json",
     "gallery": "node flutter-what-if/scripts/gallery.mjs --out site",
     "package": "node tools/package.mjs",
-    "screenshots": "node tools/screenshots.mjs"
+    "screenshots": "node tools/screenshots.mjs",
+    "package:check": "node tools/package.mjs --check"
   },
   "devDependencies": {
     "playwright": "1.65.2"
