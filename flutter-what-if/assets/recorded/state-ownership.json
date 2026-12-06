@@ -1,0 +1,3461 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "state-ownership--2026-12-06T23-10-31-131Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "state-ownership",
+  "laboratory": 1,
+  "title": "State Ownership What-If",
+  "question": "What would happen if I moved pagesRead out of SessionScreen and into the PagesPanel that displays it?",
+  "summary": "A reading-session screen keeps a page counter in its top-level State. Every “+1 page” tap rebuilds the header and an unrelated activity feed. Three alternatives change who owns the counter or how the change is delivered, and the same seven interactions are replayed against each.",
+  "mode": "controlled-experiment",
+  "levels": {
+   "beginner": "When a widget calls setState, Flutter rebuilds that widget and passes fresh settings down to its children. Moving the counter into the small panel that shows it means less gets rebuilt — but the panel now forgets the count whenever it leaves the screen.",
+   "developer": "Relocating state narrows the setState scope to PagesPanel, so Header and ActivityFeed stop rebuilding on each tap. The State object now lives and dies with the panel, so switching tabs disposes it. A parent-owned ValueNotifier keeps the narrow scope without tying the value to the panel's lifetime.",
+   "internals": "setState marks the owning StatefulElement dirty; BuildOwner.buildScope rebuilds it, and ComponentElement.performRebuild calls updateChild for each child, which forces an update for any child whose configuration is a new instance. The probe separates these causes with the public Element.dirty flag. Removing PagesPanel from the tree unmounts its element and disposes its State; reinsertion runs initState on a new State."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Moving pagesRead from SessionScreen into PagesPanel will stop Header, ActivityFeed and SessionScreen from building on every “+1 page” tap, without changing what the user sees or the analytics events sent.",
+   "intervention": "Relocate the pagesRead field and its setState call from _SessionScreenState into a new _PagesPanelState.",
+   "expected": "Builds outside the counter subtree during “+1 page” taps fall from 3 per tap to 0. Visible output and analytics events stay identical at every step.",
+   "independent": [
+    "The owner of pagesRead and the mechanism that schedules its rebuild"
+   ],
+   "dependent": [
+    "Build executions per instrumented widget, split by cause",
+    "Visible text after every interaction",
+    "Identity and lifetime of State objects",
+    "Analytics side effects"
+   ],
+   "controlled": [
+    "Flutter 3.50.2 and Dart 3.14.2 for every variant in one test process",
+    "Identical widget tree apart from the declared change (shared.dart is common to all variants)",
+    "Identical initial state and the same seven-interaction workload",
+    "One frame pumped after every interaction",
+    "The same MaterialApp host and test surface size"
+   ],
+   "constraints": [
+    "The count must survive switching between the Progress and Notes tabs",
+    "One analytics event with the running total must be sent per tap"
+   ],
+   "confounders": [
+    "ActivityFeed rebuilds only because a new widget instance is created in SessionScreen.build; a stable instance removes that build without moving state (tested as stable-sibling)",
+    "Debug-mode widget tests include assertion overhead and are not representative of frame cost",
+    "Only instrumented widgets are counted; framework widgets such as Row and Text also rebuild but are not recorded"
+   ],
+   "acceptance": [
+    "Every essential contract passes",
+    "Builds outside the counter subtree during taps are lower than the baseline"
+   ],
+   "falsification": [
+    "Builds outside the counter subtree during taps do not fall",
+    "Visible output differs from the baseline at any step",
+    "The page count is lost or wrong after switching tabs",
+    "Analytics events differ from the baseline",
+    "Any framework error is raised or a State is left undisposed"
+   ],
+   "assumptions": [
+    "Switching tabs removes the inactive panel from the tree, as in the baseline"
+   ]
+  },
+  "baseline": "parent-set-state",
+  "variants": [
+   {
+    "id": "parent-set-state",
+    "label": "Parent-owned setState",
+    "summary": "The original code. SessionScreen owns pagesRead and calls setState.",
+    "files": [
+     "lib/state_ownership/parent_set_state.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "child-owned",
+    "label": "Child-owned state",
+    "summary": "pagesRead and its setState move into a StatefulWidget PagesPanel.",
+    "intervention": "Move the field and setState into the child that displays it.",
+    "hypothesis": "Narrows rebuilds to PagesPanel without behavioural change.",
+    "files": [
+     "lib/state_ownership/child_owned.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the owner of pagesRead.",
+    "limitations": [
+     "The State's lifetime is now tied to the panel's presence in the tree."
+    ]
+   },
+   {
+    "id": "parent-notifier",
+    "label": "Parent-owned ValueNotifier",
+    "summary": "SessionScreen keeps ownership but stores pagesRead in a ValueNotifier read by a ValueListenableBuilder.",
+    "intervention": "Keep the owner; deliver changes through a Listenable instead of setState.",
+    "hypothesis": "Narrows rebuilds to the builder while keeping the value alive across tab switches.",
+    "files": [
+     "lib/state_ownership/parent_notifier.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the notification mechanism. Ownership is unchanged.",
+    "costs": [
+     "Adds a ValueNotifier whose disposal the owner must remember, and a builder in PagesPanel."
+    ]
+   },
+   {
+    "id": "stable-sibling",
+    "label": "Stable sibling instance",
+    "summary": "Ownership is unchanged. The ActivityFeed widget instance is created once and reused.",
+    "intervention": "Reuse one ActivityFeed configuration so parent rebuilds can skip it.",
+    "hypothesis": "Removes the ActivityFeed build without touching state ownership.",
+    "files": [
+     "lib/state_ownership/stable_sibling.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: ActivityFeed's configuration identity.",
+    "costs": [
+     "Header and SessionScreen still build on every tap.",
+     "The cached instance silently stops reflecting changes if ActivityFeed later takes arguments that vary."
+    ]
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Seven interactions",
+    "description": "Three taps, an unrelated header change, a round trip to the Notes tab and a final tap.",
+    "interactions": [
+     {
+      "id": "add-page",
+      "label": "Tap “+1 page”"
+     },
+     {
+      "id": "add-page",
+      "label": "Tap “+1 page”"
+     },
+     {
+      "id": "add-page",
+      "label": "Tap “+1 page”"
+     },
+     {
+      "id": "toggle-compact",
+      "label": "Toggle compact header"
+     },
+     {
+      "id": "show-notes",
+      "label": "Switch to the Notes tab",
+      "milestone": "Counter leaves the tree"
+     },
+     {
+      "id": "show-progress",
+      "label": "Switch back to Progress",
+      "milestone": "Counter re-enters the tree"
+     },
+     {
+      "id": "add-page",
+      "label": "Tap “+1 page”"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "visible-output",
+    "title": "Visible text matches the baseline after every interaction",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "progress-matches-actions",
+    "title": "The page count shown equals the number of taps made",
+    "description": "Model-based oracle: the workload counts its own taps and compares them with the displayed value whenever the counter is visible.",
+    "kind": "property",
+    "observation": "progressMatchesActions",
+    "expect": true,
+    "category": "state-preservation",
+    "essential": true
+   },
+   {
+    "id": "analytics-effects",
+    "title": "Analytics events and their totals match the baseline",
+    "kind": "differential",
+    "observation": "effects",
+    "category": "side-effect",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   },
+   {
+    "id": "states-disposed",
+    "title": "Every instrumented State is disposed when the screen is removed",
+    "kind": "lifecycle-balanced",
+    "category": "disposal",
+    "essential": true
+   }
+  ],
+  "measures": [
+   {
+    "id": "outside-counter-builds",
+    "label": "Builds outside the counter during taps",
+    "description": "Build executions of SessionScreen, Header and ActivityFeed during the four “+1 page” interactions.",
+    "unit": "builds",
+    "direction": "lower",
+    "primary": true,
+    "labels": [
+     "SessionScreen",
+     "Header",
+     "ActivityFeed"
+    ],
+    "steps": [
+     "add-page"
+    ]
+   },
+   {
+    "id": "all-builds",
+    "label": "All instrumented builds",
+    "description": "Every recorded build across the whole workload, including the initial mount.",
+    "unit": "builds",
+    "direction": "lower"
+   },
+   {
+    "id": "counter-builds",
+    "label": "Counter builds during taps",
+    "description": "Builds of the widgets that display the count during taps. Expected to stay at one per tap.",
+    "unit": "builds",
+    "direction": "none",
+    "labels": [
+     "PagesPanel",
+     "PagesText"
+    ],
+    "steps": [
+     "add-page"
+    ]
+   }
+  ],
+  "graph": {
+   "nodes": [
+    {
+     "id": "decision",
+     "label": "Ownership decision",
+     "detail": "Where pagesRead lives and how changes are announced",
+     "layer": 0
+    },
+    {
+     "id": "dirty",
+     "label": "Element marked dirty",
+     "detail": "setState or a Listenable marks one element for rebuild",
+     "layer": 1
+    },
+    {
+     "id": "lifetime",
+     "label": "State lifetime",
+     "detail": "A State lives as long as its element stays mounted",
+     "layer": 1
+    },
+    {
+     "id": "scope",
+     "label": "Rebuild scope",
+     "detail": "The dirty element builds; children with new configurations update",
+     "layer": 2
+    },
+    {
+     "id": "configs",
+     "label": "Child configurations",
+     "detail": "New widget instances force updates; identical ones are skipped",
+     "layer": 3
+    },
+    {
+     "id": "visible",
+     "label": "Visible behaviour",
+     "detail": "Text shown and analytics sent",
+     "layer": 3
+    },
+    {
+     "id": "frame",
+     "label": "Frame cost",
+     "detail": "Layout, paint and UI-thread time",
+     "layer": 4
+    }
+   ],
+   "edges": [
+    {
+     "from": "decision",
+     "to": "dirty",
+     "label": "setState in SessionScreen marks the whole screen dirty",
+     "evidence": "test",
+     "claim": "owner-set-state-schedules-owner",
+     "variants": [
+      "parent-set-state",
+      "stable-sibling"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+    },
+    {
+     "from": "decision",
+     "to": "dirty",
+     "label": "setState in PagesPanel marks only the panel dirty",
+     "evidence": "test",
+     "claim": "child-owned-narrows-scope",
+     "variants": [
+      "child-owned"
+     ]
+    },
+    {
+     "from": "decision",
+     "to": "dirty",
+     "label": "The notifier marks only the ValueListenableBuilder dirty",
+     "evidence": "test",
+     "claim": "listenable-builder-narrows-scope",
+     "variants": [
+      "parent-notifier"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html"
+    },
+    {
+     "from": "dirty",
+     "to": "scope",
+     "label": "The dirty element builds and passes new configurations to its children",
+     "evidence": "observed",
+     "measure": "outside-counter-builds"
+    },
+    {
+     "from": "scope",
+     "to": "configs",
+     "label": "An identical ActivityFeed instance lets updateChild skip the feed",
+     "evidence": "test",
+     "claim": "identical-instance-skips-update",
+     "variants": [
+      "stable-sibling"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/Element/updateChild.html"
+    },
+    {
+     "from": "decision",
+     "to": "lifetime",
+     "label": "Child-owned state is disposed when the Notes tab removes the panel",
+     "evidence": "test",
+     "claim": "removal-disposes-state",
+     "variants": [
+      "child-owned"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/State/dispose.html"
+    },
+    {
+     "from": "lifetime",
+     "to": "visible",
+     "label": "Returning to Progress shows 0 pages instead of 3",
+     "evidence": "observed",
+     "variants": [
+      "child-owned"
+     ]
+    },
+    {
+     "from": "scope",
+     "to": "visible",
+     "label": "Narrower rebuilds leave the text and analytics unchanged",
+     "evidence": "observed",
+     "variants": [
+      "parent-notifier",
+      "stable-sibling"
+     ]
+    },
+    {
+     "from": "scope",
+     "to": "frame",
+     "label": "Fewer builds may reduce UI-thread time per frame",
+     "evidence": "hypothetical",
+     "needed": "Profile-mode frame timings on a physical device under the same interaction sequence. Build counts from a debug widget test cannot establish frame cost."
+    },
+    {
+     "from": "configs",
+     "to": "frame",
+     "label": "Skipped updates may avoid layout and paint work",
+     "evidence": "unresolved",
+     "needed": "Layout and paint tracing (debugProfileLayoutsEnabled, debugProfilePaintsEnabled) in profile mode, comparing the same frames."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness",
+    "basis": "contracts",
+    "contracts": [
+     "visible-output",
+     "progress-matches-actions",
+     "analytics-effects",
+     "no-framework-errors",
+     "states-disposed"
+    ]
+   },
+   {
+    "id": "rebuild-scope",
+    "label": "Rebuild scope",
+    "basis": "measure",
+    "measure": "outside-counter-builds"
+   },
+   {
+    "id": "state-preservation",
+    "label": "State preservation",
+    "basis": "contracts",
+    "contracts": [
+     "progress-matches-actions"
+    ]
+   },
+   {
+    "id": "complexity",
+    "label": "Implementation complexity",
+    "basis": "assessment",
+    "assessments": {
+     "parent-set-state": {
+      "rank": 0,
+      "note": "One int and one setState in the screen."
+     },
+     "child-owned": {
+      "rank": 0,
+      "note": "Same amount of code, moved into the panel."
+     },
+     "parent-notifier": {
+      "rank": 2,
+      "note": "Adds a ValueNotifier with an explicit dispose and a builder."
+     },
+     "stable-sibling": {
+      "rank": 1,
+      "note": "One cached field whose correctness depends on ActivityFeed never taking changing arguments."
+     }
+    }
+   },
+   {
+    "id": "shared-access",
+    "label": "Access from other widgets",
+    "basis": "assessment",
+    "assessments": {
+     "parent-set-state": {
+      "rank": 0,
+      "note": "The screen can pass the count anywhere below it."
+     },
+     "child-owned": {
+      "rank": 3,
+      "note": "Only PagesPanel can read the count. A header summary would need the state lifted back or a callback."
+     },
+     "parent-notifier": {
+      "rank": 0,
+      "note": "Any descendant can listen to the notifier."
+     },
+     "stable-sibling": {
+      "rank": 0,
+      "note": "Unchanged from the baseline."
+     }
+    }
+   }
+  ],
+  "test": "test/state_ownership_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "State.setState (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+   },
+   {
+    "title": "Element.updateChild (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/Element/updateChild.html"
+   },
+   {
+    "title": "ValueListenableBuilder (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html"
+   },
+   {
+    "title": "Inside Flutter",
+    "url": "https://docs.flutter.dev/resources/inside-flutter"
+   },
+   {
+    "title": "Performance best practices",
+    "url": "https://docs.flutter.dev/perf/best-practices"
+   },
+   {
+    "title": "Framework source: ComponentElement.performRebuild at 7ba05ddf9b",
+    "url": "https://github.com/flutter/flutter/blob/7ba05ddf9b7af365a5d690bd7c42718d74a17a75/packages/flutter/lib/src/widgets/framework.dart#L5828"
+   }
+  ],
+  "limitations": [
+   "Build counts come from a debug-mode widget test and describe instrumented widgets only.",
+   "No frame, layout or paint timing was measured. Claims about frame cost remain hypotheses.",
+   "Seven interactions do not prove equivalence for all interaction sequences."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:10:31.131Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.1,
+    0.09,
+    0.07
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab state-ownership --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/state_ownership_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 323
+   },
+   {
+    "command": "flutter test test/state_ownership_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 8869,
+    "timedOut": false
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against parent-set-state",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7197
+   },
+   {
+    "name": "workload standard runs against child-owned",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7322
+   },
+   {
+    "name": "workload standard runs against parent-notifier",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7427
+   },
+   {
+    "name": "workload standard runs against stable-sibling",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7523
+   },
+   {
+    "name": "[claim:owner-set-state-schedules-owner] setState schedules the owning State and parents update children with new configurations",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7616
+   },
+   {
+    "name": "[claim:child-owned-narrows-scope] a child-owned setState rebuilds only the child",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7692
+   },
+   {
+    "name": "[claim:removal-disposes-state] removing the child disposes its State and reinsertion creates a fresh State",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7773
+   },
+   {
+    "name": "[claim:listenable-builder-narrows-scope] a ValueNotifier update rebuilds only the ValueListenableBuilder subtree",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7850
+   },
+   {
+    "name": "[claim:identical-instance-skips-update] an identical child widget instance is not rebuilt by its parent",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 7932
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "standard": {
+   "child-owned": {
+    "schema": "what-if/trace@1",
+    "experiment": "state-ownership",
+    "variant": "child-owned",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "initState"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 0,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 6,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 1
+        }
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":1}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 1",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 1,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 2
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":2}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 2",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 2,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 10,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 3
+        }
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":3}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "toggle-compact",
+      "label": "Toggle compact header",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "show-notes",
+      "label": "Switch to the Notes tab",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 18,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "state": 2,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "Progress",
+        "• Notes",
+        "No notes yet",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": null,
+       "progressMatchesActions": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "show-progress",
+      "label": "Switch back to Progress",
+      "events": [
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 21,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 0,
+       "progressMatchesActions": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 24,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 1
+        }
+       },
+       {
+        "seq": 25,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":1}"
+       ],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 1",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 1,
+       "progressMatchesActions": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 26,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "state": 3,
+        "event": "dispose"
+       },
+       {
+        "seq": 27,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "parent-notifier": {
+    "schema": "what-if/trace@1",
+    "experiment": "state-ownership",
+    "variant": "parent-notifier",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "initState"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 0,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 6,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 1
+        }
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":1}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 1",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 1,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 2
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":2}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 2",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 2,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 10,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 3
+        }
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 2
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":3}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "toggle-compact",
+      "label": "Toggle compact header",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 4,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 5,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "show-notes",
+      "label": "Switch to the Notes tab",
+      "events": [
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 5,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "Progress",
+        "• Notes",
+        "No notes yet",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": null,
+       "progressMatchesActions": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "show-progress",
+      "label": "Switch back to Progress",
+      "events": [
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 6,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 7,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 5,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 25,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 4
+        }
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesText",
+        "element": 7,
+        "widget": 14,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":4}"
+       ],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 4",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 4,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 27,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "parent-set-state": {
+    "schema": "what-if/trace@1",
+    "experiment": "state-ownership",
+    "variant": "parent-set-state",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "initState"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 0,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 1
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":1}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 1",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 1,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 10,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 2
+        }
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":2}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 2",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 2,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 15,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 3
+        }
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":3}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "toggle-compact",
+      "label": "Toggle compact header",
+      "events": [
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "show-notes",
+      "label": "Switch to the Notes tab",
+      "events": [
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 25,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "Progress",
+        "• Notes",
+        "No notes yet",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": null,
+       "progressMatchesActions": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "show-progress",
+      "label": "Switch back to Progress",
+      "events": [
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 28,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 29,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 20,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 30,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 21,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 31,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 4
+        }
+       },
+       {
+        "seq": 32,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 33,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 22,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 34,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 23,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 35,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 24,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":4}"
+       ],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 4",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 4,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 36,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "stable-sibling": {
+    "schema": "what-if/trace@1",
+    "experiment": "state-ownership",
+    "variant": "stable-sibling",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "initState"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ActivityFeed",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 0,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 1
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":1}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 1",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 1,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 9,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 2
+        }
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":2}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 2",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 2,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 13,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 3
+        }
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":3}"
+       ],
+       "visible": [
+        "Reading session",
+        "Compact",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "toggle-compact",
+      "label": "Toggle compact header",
+      "events": [
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 3,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "show-notes",
+      "label": "Switch to the Notes tab",
+      "events": [
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "Progress",
+        "• Notes",
+        "No notes yet",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": null,
+       "progressMatchesActions": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "show-progress",
+      "label": "Switch back to Progress",
+      "events": [
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 3,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "add-page",
+      "label": "Tap “+1 page”",
+      "events": [
+       {
+        "seq": 25,
+        "type": "effect",
+        "tUs": 0,
+        "label": "analytics.pageAdded",
+        "detail": {
+         "total": 4
+        }
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "Header",
+        "element": 2,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 28,
+        "type": "build",
+        "tUs": 0,
+        "label": "PagesPanel",
+        "element": 5,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "analytics.pageAdded {\"total\":4}"
+       ],
+       "visible": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 4",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "pagesShown": 4,
+       "progressMatchesActions": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 8,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 29,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "SessionScreen",
+        "state": 1,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {},
+ "sources": [
+  {
+   "path": "lib/state_ownership/parent_set_state.dart",
+   "sha256": "3307927b37f2fce50fede80291051c20d4590ca7a27847f6fe3674e167be4bfa",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Baseline: the screen owns `pagesRead` and calls setState on change.\nclass SessionScreen extends StatefulWidget {\n  const SessionScreen({super.key});\n\n  @override\n  State<SessionScreen> createState() => _SessionScreenState();\n}\n\nclass _SessionScreenState extends State<SessionScreen> {\n  int pagesRead = 0;\n  bool compact = false;\n  int tab = 0;\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    super.dispose();\n  }\n\n  void addPage() {\n    setState(() => pagesRead++);\n    logPageAdded(pagesRead);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SessionScreen');\n    return Column(\n      children: [\n        Header(\n          compact: compact,\n          onToggle: () => setState(() => compact = !compact),\n        ),\n        Tabs(tab: tab, onSelect: (value) => setState(() => tab = value)),\n        if (tab == 0)\n          PagesPanel(pagesRead: pagesRead, onAdd: addPage)\n        else\n          const NotesPanel(),\n        ActivityFeed(entries: activity),\n      ],\n    );\n  }\n}\n\nclass PagesPanel extends StatelessWidget {\n  const PagesPanel({required this.pagesRead, required this.onAdd, super.key});\n\n  final int pagesRead;\n  final VoidCallback onAdd;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'PagesPanel');\n    return Row(\n      children: [\n        Text('Pages read: $pagesRead'),\n        FilledButton(\n          key: const ValueKey('add-page'),\n          onPressed: onAdd,\n          child: const Text('+1 page'),\n        ),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/state_ownership/child_owned.dart",
+   "sha256": "cc59d809bac0a7a4b8014511627820f7bc0aae471b82145db15e2756b98af655",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: `pagesRead` moves into the panel that displays it.\nclass SessionScreen extends StatefulWidget {\n  const SessionScreen({super.key});\n\n  @override\n  State<SessionScreen> createState() => _SessionScreenState();\n}\n\nclass _SessionScreenState extends State<SessionScreen> {\n  bool compact = false;\n  int tab = 0;\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SessionScreen');\n    return Column(\n      children: [\n        Header(\n          compact: compact,\n          onToggle: () => setState(() => compact = !compact),\n        ),\n        Tabs(tab: tab, onSelect: (value) => setState(() => tab = value)),\n        if (tab == 0) const PagesPanel() else const NotesPanel(),\n        ActivityFeed(entries: activity),\n      ],\n    );\n  }\n}\n\nclass PagesPanel extends StatefulWidget {\n  const PagesPanel({super.key});\n\n  @override\n  State<PagesPanel> createState() => _PagesPanelState();\n}\n\nclass _PagesPanelState extends State<PagesPanel> {\n  int pagesRead = 0;\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    super.dispose();\n  }\n\n  void addPage() {\n    setState(() => pagesRead++);\n    logPageAdded(pagesRead);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'PagesPanel');\n    return Row(\n      children: [\n        Text('Pages read: $pagesRead'),\n        FilledButton(\n          key: const ValueKey('add-page'),\n          onPressed: addPage,\n          child: const Text('+1 page'),\n        ),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/state_ownership/parent_notifier.dart",
+   "sha256": "407cddaecd453625d209d5d9f1e9d0f664678dd3f5597600cf554726846ce5ea",
+   "content": "import 'package:flutter/foundation.dart';\nimport 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: the screen still owns `pagesRead`, but exposes it through a\n/// ValueNotifier so that only a ValueListenableBuilder rebuilds on change.\nclass SessionScreen extends StatefulWidget {\n  const SessionScreen({super.key});\n\n  @override\n  State<SessionScreen> createState() => _SessionScreenState();\n}\n\nclass _SessionScreenState extends State<SessionScreen> {\n  final ValueNotifier<int> pagesRead = ValueNotifier<int>(0);\n  bool compact = false;\n  int tab = 0;\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    pagesRead.dispose();\n    super.dispose();\n  }\n\n  void addPage() {\n    pagesRead.value++;\n    logPageAdded(pagesRead.value);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SessionScreen');\n    return Column(\n      children: [\n        Header(\n          compact: compact,\n          onToggle: () => setState(() => compact = !compact),\n        ),\n        Tabs(tab: tab, onSelect: (value) => setState(() => tab = value)),\n        if (tab == 0)\n          PagesPanel(pagesRead: pagesRead, onAdd: addPage)\n        else\n          const NotesPanel(),\n        ActivityFeed(entries: activity),\n      ],\n    );\n  }\n}\n\nclass PagesPanel extends StatelessWidget {\n  const PagesPanel({required this.pagesRead, required this.onAdd, super.key});\n\n  final ValueListenable<int> pagesRead;\n  final VoidCallback onAdd;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'PagesPanel');\n    return Row(\n      children: [\n        ValueListenableBuilder<int>(\n          valueListenable: pagesRead,\n          builder: (context, value, _) {\n            WhatIf.build(context, 'PagesText');\n            return Text('Pages read: $value');\n          },\n        ),\n        FilledButton(\n          key: const ValueKey('add-page'),\n          onPressed: onAdd,\n          child: const Text('+1 page'),\n        ),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/state_ownership/stable_sibling.dart",
+   "sha256": "0b9ddcd4718e656a9802babb8a2530dc028fd54b968773e3e2210f5f636234cb",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: ownership is unchanged; the unrelated sibling's widget\n/// instance is created once and reused, so parent rebuilds can skip it.\nclass SessionScreen extends StatefulWidget {\n  const SessionScreen({super.key});\n\n  @override\n  State<SessionScreen> createState() => _SessionScreenState();\n}\n\nclass _SessionScreenState extends State<SessionScreen> {\n  int pagesRead = 0;\n  bool compact = false;\n  int tab = 0;\n  final Widget feed = ActivityFeed(entries: activity);\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    super.dispose();\n  }\n\n  void addPage() {\n    setState(() => pagesRead++);\n    logPageAdded(pagesRead);\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SessionScreen');\n    return Column(\n      children: [\n        Header(\n          compact: compact,\n          onToggle: () => setState(() => compact = !compact),\n        ),\n        Tabs(tab: tab, onSelect: (value) => setState(() => tab = value)),\n        if (tab == 0)\n          PagesPanel(pagesRead: pagesRead, onAdd: addPage)\n        else\n          const NotesPanel(),\n        feed,\n      ],\n    );\n  }\n}\n\nclass PagesPanel extends StatelessWidget {\n  const PagesPanel({required this.pagesRead, required this.onAdd, super.key});\n\n  final int pagesRead;\n  final VoidCallback onAdd;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'PagesPanel');\n    return Row(\n      children: [\n        Text('Pages read: $pagesRead'),\n        FilledButton(\n          key: const ValueKey('add-page'),\n          onPressed: onAdd,\n          child: const Text('+1 page'),\n        ),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/state_ownership/shared.dart",
+   "sha256": "96afa9c273572e383d54db859c300cf58ee8d989d0a4856e07416ebfa1f35ae2",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// Widgets shared unchanged by every state ownership variant.\n\nclass Header extends StatelessWidget {\n  const Header({required this.compact, required this.onToggle, super.key});\n\n  final bool compact;\n  final VoidCallback onToggle;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'Header');\n    return Row(\n      children: [\n        Text(compact ? 'Session' : 'Reading session'),\n        TextButton(\n          key: const ValueKey('toggle-compact'),\n          onPressed: onToggle,\n          child: Text(compact ? 'Expand' : 'Compact'),\n        ),\n      ],\n    );\n  }\n}\n\nclass Tabs extends StatelessWidget {\n  const Tabs({required this.tab, required this.onSelect, super.key});\n\n  final int tab;\n  final ValueChanged<int> onSelect;\n\n  @override\n  Widget build(BuildContext context) {\n    return Row(\n      children: [\n        TextButton(\n          key: const ValueKey('tab-progress'),\n          onPressed: () => onSelect(0),\n          child: Text(tab == 0 ? '• Progress' : 'Progress'),\n        ),\n        TextButton(\n          key: const ValueKey('tab-notes'),\n          onPressed: () => onSelect(1),\n          child: Text(tab == 1 ? '• Notes' : 'Notes'),\n        ),\n      ],\n    );\n  }\n}\n\nclass NotesPanel extends StatelessWidget {\n  const NotesPanel({super.key});\n\n  @override\n  Widget build(BuildContext context) => const Text('No notes yet');\n}\n\n/// Stands in for an expensive sibling subtree that never reads the counter.\nclass ActivityFeed extends StatelessWidget {\n  const ActivityFeed({required this.entries, super.key});\n\n  final List<String> entries;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'ActivityFeed');\n    return Column(children: [for (final entry in entries) Text(entry)]);\n  }\n}\n\nconst List<String> activity = ['Started chapter 3', 'Bookmarked page 41'];\n\n/// Records the analytics side effect that every variant must preserve.\nvoid logPageAdded(int total) =>\n    WhatIf.effect('analytics.pageAdded', {'total': total});\n"
+  },
+  {
+   "path": "lib/state_ownership/variants.dart",
+   "sha256": "9b78a4b9434d362bed12613a07521b353fae2ff05aaac6a4ee9e36fcf9c651bb",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'child_owned.dart' as child_owned;\nimport 'parent_notifier.dart' as parent_notifier;\nimport 'parent_set_state.dart' as parent_set_state;\nimport 'stable_sibling.dart' as stable_sibling;\n\nconst String experimentId = 'state-ownership';\n\n/// Variant identifiers mapped to the screen each one builds.\nfinal Map<String, Widget Function()> variants = {\n  'parent-set-state': () => const parent_set_state.SessionScreen(),\n  'child-owned': () => const child_owned.SessionScreen(),\n  'parent-notifier': () => const parent_notifier.SessionScreen(),\n  'stable-sibling': () => const stable_sibling.SessionScreen(),\n};\n\nWidget host(Widget screen) => MaterialApp(home: Scaffold(body: screen));\n"
+  },
+  {
+   "path": "test/state_ownership_test.dart",
+   "sha256": "911c4751aa3ad79b79fcb3b108e9587a9efa594d3f99cf5d9014ea08967e28e3",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/state_ownership/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// The workload's own record of what the user has done. It is the oracle for\n/// the \"progress matches the user's actions\" property contract.\nclass SessionModel {\n  int pagesAdded = 0;\n  bool progressVisible = true;\n}\n\nFuture<void> tap(WidgetTester tester, String key) async {\n  await tester.tap(find.byKey(ValueKey<String>(key)));\n  await tester.pump();\n}\n\nList<Interaction> standardWorkload(SessionModel model) {\n  Interaction addPage() => Interaction('add-page', 'Tap “+1 page”', (t) async {\n        model.pagesAdded++;\n        await tap(t, 'add-page');\n      });\n  return [\n    addPage(),\n    addPage(),\n    addPage(),\n    Interaction('toggle-compact', 'Toggle compact header', (t) => tap(t, 'toggle-compact')),\n    Interaction('show-notes', 'Switch to the Notes tab', (t) async {\n      model.progressVisible = false;\n      await tap(t, 'tab-notes');\n    }),\n    Interaction('show-progress', 'Switch back to Progress', (t) async {\n      model.progressVisible = true;\n      await tap(t, 'tab-progress');\n    }),\n    addPage(),\n  ];\n}\n\nMap<String, Object?> observe(SessionModel model) {\n  final visible = visibleText();\n  final shown = visible\n      .map(RegExp(r'^Pages read: (\\d+)$').firstMatch)\n      .whereType<RegExpMatch>()\n      .map((m) => int.parse(m.group(1)!))\n      .firstOrNull;\n  return {\n    'visible': visible,\n    'pagesShown': shown,\n    'progressMatchesActions':\n        model.progressVisible ? shown == model.pagesAdded : null,\n  };\n}\n\nFuture<Map<String, Object?>> run(WidgetTester tester, String variant) async {\n  final model = SessionModel();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: 'standard',\n    app: host(variants[variant]!()),\n    interactions: standardWorkload(model),\n    observe: (_) => observe(model),\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nList<Map<String, Object?>> steps(Map<String, Object?> trace) =>\n    (trace['steps']! as List<Object?>).cast<Map<String, Object?>>();\n\nIterable<Map<String, Object?>> builds(Map<String, Object?> step) =>\n    (step['events']! as List<Object?>)\n        .cast<Map<String, Object?>>()\n        .where((e) => e['type'] == 'build');\n\nList<String> buildLabels(Map<String, Object?> step) =>\n    [for (final e in builds(step)) '${e['label']}:${e['cause']}'];\n\nvoid main() {\n  final traces = <String, Map<String, Object?>>{};\n\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      traces[variant] = await run(tester, variant);\n      expect(steps(traces[variant]!), hasLength(9));\n    });\n  }\n\n  testWidgets('[claim:owner-set-state-schedules-owner] setState schedules the '\n      'owning State and parents update children with new configurations',\n      (tester) async {\n    final trace = await run(tester, 'parent-set-state');\n    expect(buildLabels(steps(trace)[1]), [\n      'SessionScreen:scheduled',\n      'Header:parent',\n      'PagesPanel:parent',\n      'ActivityFeed:parent',\n    ]);\n  });\n\n  testWidgets('[claim:child-owned-narrows-scope] a child-owned setState '\n      'rebuilds only the child', (tester) async {\n    final trace = await run(tester, 'child-owned');\n    expect(buildLabels(steps(trace)[1]), ['PagesPanel:scheduled']);\n  });\n\n  testWidgets('[claim:removal-disposes-state] removing the child disposes its '\n      'State and reinsertion creates a fresh State', (tester) async {\n    final trace = await run(tester, 'child-owned');\n    List<Map<String, Object?>> lifecycle(int index) =>\n        (steps(trace)[index]['events']! as List<Object?>)\n            .cast<Map<String, Object?>>()\n            .where((e) => e['type'] == 'lifecycle' && e['label'] == 'PagesPanel')\n            .toList();\n    final disposed = lifecycle(5).single;\n    final created = lifecycle(6).single;\n    expect(disposed['event'], 'dispose');\n    expect(created['event'], 'initState');\n    expect(created['state'], isNot(disposed['state']));\n    final observations = steps(trace)[6]['observations']! as Map<String, Object?>;\n    expect(observations['pagesShown'], 0);\n  });\n\n  testWidgets('[claim:listenable-builder-narrows-scope] a ValueNotifier update '\n      'rebuilds only the ValueListenableBuilder subtree', (tester) async {\n    final trace = await run(tester, 'parent-notifier');\n    expect(buildLabels(steps(trace)[1]), ['PagesText:scheduled']);\n    final reinserted = buildLabels(steps(trace)[6]);\n    expect(reinserted, containsAll(['PagesPanel:initial', 'PagesText:initial']));\n    final observations = steps(trace)[6]['observations']! as Map<String, Object?>;\n    expect(observations['pagesShown'], 3);\n  });\n\n  testWidgets('[claim:identical-instance-skips-update] an identical child '\n      'widget instance is not rebuilt by its parent', (tester) async {\n    final trace = await run(tester, 'stable-sibling');\n    expect(buildLabels(steps(trace)[1]), [\n      'SessionScreen:scheduled',\n      'Header:parent',\n      'PagesPanel:parent',\n    ]);\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "parent-set-state": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "child-owned": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 2 of 8 compared steps; first at step 6.",
+        "compared": 8,
+        "mismatches": [
+         {
+          "step": 6,
+          "stepId": "show-progress",
+          "expected": [
+           "Session",
+           "Expand",
+           "• Progress",
+           "Notes",
+           "Pages read: 3",
+           "+1 page",
+           "Started chapter 3",
+           "Bookmarked page 41"
+          ],
+          "actual": [
+           "Session",
+           "Expand",
+           "• Progress",
+           "Notes",
+           "Pages read: 0",
+           "+1 page",
+           "Started chapter 3",
+           "Bookmarked page 41"
+          ]
+         },
+         {
+          "step": 7,
+          "stepId": "add-page",
+          "expected": [
+           "Session",
+           "Expand",
+           "• Progress",
+           "Notes",
+           "Pages read: 4",
+           "+1 page",
+           "Started chapter 3",
+           "Bookmarked page 41"
+          ],
+          "actual": [
+           "Session",
+           "Expand",
+           "• Progress",
+           "Notes",
+           "Pages read: 1",
+           "+1 page",
+           "Started chapter 3",
+           "Bookmarked page 41"
+          ]
+         }
+        ]
+       },
+       "parent-notifier": {
+        "status": "passed",
+        "detail": "Matched the baseline at 8 of 8 compared steps.",
+        "compared": 8
+       },
+       "stable-sibling": {
+        "status": "passed",
+        "detail": "Matched the baseline at 8 of 8 compared steps.",
+        "compared": 8
+       }
+      }
+     },
+     {
+      "id": "progress-matches-actions",
+      "results": {
+       "parent-set-state": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "child-owned": {
+        "status": "failed",
+        "detail": "Violated at 2 of 7 applicable steps; first at step 6.",
+        "compared": 7,
+        "mismatches": [
+         {
+          "step": 6,
+          "stepId": "show-progress",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 7,
+          "stepId": "add-page",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "parent-notifier": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "stable-sibling": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       }
+      }
+     },
+     {
+      "id": "analytics-effects",
+      "results": {
+       "parent-set-state": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "child-owned": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 1 of 8 compared steps; first at step 7.",
+        "compared": 8,
+        "mismatches": [
+         {
+          "step": 7,
+          "stepId": "add-page",
+          "expected": [
+           "analytics.pageAdded {\"total\":4}"
+          ],
+          "actual": [
+           "analytics.pageAdded {\"total\":1}"
+          ]
+         }
+        ]
+       },
+       "parent-notifier": {
+        "status": "passed",
+        "detail": "Matched the baseline at 8 of 8 compared steps.",
+        "compared": 8
+       },
+       "stable-sibling": {
+        "status": "passed",
+        "detail": "Matched the baseline at 8 of 8 compared steps.",
+        "compared": 8
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "parent-set-state": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       },
+       "child-owned": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       },
+       "parent-notifier": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       },
+       "stable-sibling": {
+        "status": "passed",
+        "detail": "No framework errors in 9 steps."
+       }
+      }
+     },
+     {
+      "id": "states-disposed",
+      "results": {
+       "parent-set-state": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "child-owned": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "parent-notifier": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "stable-sibling": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "outside-counter-builds": {
+      "child-owned": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "parent-notifier": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "parent-set-state": {
+       "value": 12,
+       "perStep": [
+        0,
+        3,
+        3,
+        3,
+        0,
+        0,
+        0,
+        3,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 4,
+        "Header": 4,
+        "ActivityFeed": 4
+       },
+       "byCause": {
+        "scheduled": 4,
+        "parent": 8
+       }
+      },
+      "stable-sibling": {
+       "value": 8,
+       "perStep": [
+        0,
+        2,
+        2,
+        2,
+        0,
+        0,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 4,
+        "Header": 4
+       },
+       "byCause": {
+        "scheduled": 4,
+        "parent": 4
+       }
+      }
+     },
+     "all-builds": {
+      "child-owned": {
+       "value": 18,
+       "perStep": [
+        4,
+        1,
+        1,
+        1,
+        3,
+        3,
+        4,
+        1,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 4,
+        "Header": 4,
+        "PagesPanel": 6,
+        "ActivityFeed": 4
+       },
+       "byCause": {
+        "initial": 5,
+        "scheduled": 7,
+        "parent": 6
+       }
+      },
+      "parent-notifier": {
+       "value": 22,
+       "perStep": [
+        5,
+        1,
+        1,
+        1,
+        5,
+        3,
+        5,
+        1,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 4,
+        "Header": 4,
+        "PagesPanel": 3,
+        "PagesText": 7,
+        "ActivityFeed": 4
+       },
+       "byCause": {
+        "initial": 7,
+        "scheduled": 7,
+        "parent": 8
+       }
+      },
+      "parent-set-state": {
+       "value": 31,
+       "perStep": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        3,
+        4,
+        4,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 8,
+        "Header": 8,
+        "PagesPanel": 7,
+        "ActivityFeed": 8
+       },
+       "byCause": {
+        "initial": 5,
+        "scheduled": 7,
+        "parent": 19
+       }
+      },
+      "stable-sibling": {
+       "value": 24,
+       "perStep": [
+        4,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        0
+       ],
+       "byLabel": {
+        "SessionScreen": 8,
+        "Header": 8,
+        "PagesPanel": 7,
+        "ActivityFeed": 1
+       },
+       "byCause": {
+        "initial": 5,
+        "scheduled": 7,
+        "parent": 12
+       }
+      }
+     },
+     "counter-builds": {
+      "child-owned": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "PagesPanel": 4
+       },
+       "byCause": {
+        "scheduled": 4
+       }
+      },
+      "parent-notifier": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "PagesText": 4
+       },
+       "byCause": {
+        "scheduled": 4
+       }
+      },
+      "parent-set-state": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "PagesPanel": 4
+       },
+       "byCause": {
+        "parent": 4
+       }
+      },
+      "stable-sibling": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "PagesPanel": 4
+       },
+       "byCause": {
+        "parent": 4
+       }
+      }
+     }
+    },
+    "divergence": {
+     "child-owned": {
+      "observable": {
+       "step": 6,
+       "stepId": "show-progress",
+       "key": "visible",
+       "expected": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 3",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ],
+       "actual": [
+        "Session",
+        "Expand",
+        "• Progress",
+        "Notes",
+        "Pages read: 0",
+        "+1 page",
+        "Started chapter 3",
+        "Bookmarked page 41"
+       ]
+      },
+      "internal": {
+       "step": 1,
+       "stepId": "add-page",
+       "removed": [
+        "SessionScreen · scheduled",
+        "Header · parent",
+        "PagesPanel · parent",
+        "ActivityFeed · parent"
+       ],
+       "added": [
+        "PagesPanel · scheduled"
+       ]
+      },
+      "alignment": "complete"
+     },
+     "parent-notifier": {
+      "observable": null,
+      "internal": {
+       "step": 0,
+       "stepId": "mount",
+       "removed": [],
+       "added": [
+        "PagesText · initial"
+       ]
+      },
+      "alignment": "complete"
+     },
+     "stable-sibling": {
+      "observable": null,
+      "internal": {
+       "step": 1,
+       "stepId": "add-page",
+       "removed": [
+        "ActivityFeed · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "child-owned",
+     "parent-notifier",
+     "parent-set-state",
+     "stable-sibling"
+    ]
+   }
+  },
+  "claims": {
+   "owner-set-state-schedules-owner": {
+    "status": "passed",
+    "test": "[claim:owner-set-state-schedules-owner] setState schedules the owning State and parents update children with new configurations"
+   },
+   "child-owned-narrows-scope": {
+    "status": "passed",
+    "test": "[claim:child-owned-narrows-scope] a child-owned setState rebuilds only the child"
+   },
+   "removal-disposes-state": {
+    "status": "passed",
+    "test": "[claim:removal-disposes-state] removing the child disposes its State and reinsertion creates a fresh State"
+   },
+   "listenable-builder-narrows-scope": {
+    "status": "passed",
+    "test": "[claim:listenable-builder-narrows-scope] a ValueNotifier update rebuilds only the ValueListenableBuilder subtree"
+   },
+   "identical-instance-skips-update": {
+    "status": "passed",
+    "test": "[claim:identical-instance-skips-update] an identical child widget instance is not rebuilt by its parent"
+   }
+  },
+  "graph": [
+   {
+    "from": "decision",
+    "to": "dirty",
+    "label": "setState in SessionScreen marks the whole screen dirty",
+    "evidence": "test",
+    "claim": "owner-set-state-schedules-owner",
+    "variants": [
+     "parent-set-state",
+     "stable-sibling"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/State/setState.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:owner-set-state-schedules-owner] setState schedules the owning State and parents update children with new configurations"
+   },
+   {
+    "from": "decision",
+    "to": "dirty",
+    "label": "setState in PagesPanel marks only the panel dirty",
+    "evidence": "test",
+    "claim": "child-owned-narrows-scope",
+    "variants": [
+     "child-owned"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:child-owned-narrows-scope] a child-owned setState rebuilds only the child"
+   },
+   {
+    "from": "decision",
+    "to": "dirty",
+    "label": "The notifier marks only the ValueListenableBuilder dirty",
+    "evidence": "test",
+    "claim": "listenable-builder-narrows-scope",
+    "variants": [
+     "parent-notifier"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:listenable-builder-narrows-scope] a ValueNotifier update rebuilds only the ValueListenableBuilder subtree"
+   },
+   {
+    "from": "dirty",
+    "to": "scope",
+    "label": "The dirty element builds and passes new configurations to its children",
+    "evidence": "observed",
+    "measure": "outside-counter-builds",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "scope",
+    "to": "configs",
+    "label": "An identical ActivityFeed instance lets updateChild skip the feed",
+    "evidence": "test",
+    "claim": "identical-instance-skips-update",
+    "variants": [
+     "stable-sibling"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/Element/updateChild.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:identical-instance-skips-update] an identical child widget instance is not rebuilt by its parent"
+   },
+   {
+    "from": "decision",
+    "to": "lifetime",
+    "label": "Child-owned state is disposed when the Notes tab removes the panel",
+    "evidence": "test",
+    "claim": "removal-disposes-state",
+    "variants": [
+     "child-owned"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/State/dispose.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:removal-disposes-state] removing the child disposes its State and reinsertion creates a fresh State"
+   },
+   {
+    "from": "lifetime",
+    "to": "visible",
+    "label": "Returning to Progress shows 0 pages instead of 3",
+    "evidence": "observed",
+    "variants": [
+     "child-owned"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "scope",
+    "to": "visible",
+    "label": "Narrower rebuilds leave the text and analytics unchanged",
+    "evidence": "observed",
+    "variants": [
+     "parent-notifier",
+     "stable-sibling"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "scope",
+    "to": "frame",
+    "label": "Fewer builds may reduce UI-thread time per frame",
+    "evidence": "hypothetical",
+    "needed": "Profile-mode frame timings on a physical device under the same interaction sequence. Build counts from a debug widget test cannot establish frame cost.",
+    "support": "hypothetical",
+    "note": "Profile-mode frame timings on a physical device under the same interaction sequence. Build counts from a debug widget test cannot establish frame cost."
+   },
+   {
+    "from": "configs",
+    "to": "frame",
+    "label": "Skipped updates may avoid layout and paint work",
+    "evidence": "unresolved",
+    "needed": "Layout and paint tracing (debugProfileLayoutsEnabled, debugProfilePaintsEnabled) in profile mode, comparing the same frames.",
+    "support": "unresolved",
+    "note": "Layout and paint tracing (debugProfileLayoutsEnabled, debugProfilePaintsEnabled) in profile mode, comparing the same frames."
+   }
+  ],
+  "outcomes": {
+   "parent-set-state": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "child-owned": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Essential contract failed: “Visible text matches the baseline after every interaction”. Differed from the baseline at 2 of 8 compared steps; first at step 6.",
+     "Essential contract failed: “The page count shown equals the number of taps made”. Violated at 2 of 7 applicable steps; first at step 6.",
+     "Essential contract failed: “Analytics events and their totals match the baseline”. Differed from the baseline at 1 of 8 compared steps; first at step 7.",
+     "It changes builds outside the counter during taps from 12 to 0, but a faster or narrower implementation that breaks an essential contract is not an improvement."
+    ]
+   },
+   "parent-notifier": {
+    "class": "improvement-with-tradeoffs",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Builds outside the counter during taps fell from 12 to 0.",
+     "Trade-off: Adds a ValueNotifier whose disposal the owner must remember, and a builder in PagesPanel."
+    ]
+   },
+   "stable-sibling": {
+    "class": "improvement-with-tradeoffs",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Builds outside the counter during taps fell from 12 to 8.",
+     "Trade-off: Header and SessionScreen still build on every tap.",
+     "Trade-off: The cached instance silently stops reflecting changes if ActivityFeed later takes arguments that vary."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "alternatives-viable",
+   "viable": [
+    "parent-notifier",
+    "stable-sibling"
+   ],
+   "text": "Parent-owned ValueNotifier and Stable sibling instance preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting one."
+  }
+ }
+}

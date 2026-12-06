@@ -47,7 +47,7 @@ async function main() {
   const capturedAt = new Date().toISOString();
   const sources = collectSources(experiment, packageDir);
   const reproduce = values.lab
-    ? [`node scripts/run.mjs --lab ${experiment.id} --out evidence.json`, `cd labs && flutter test ${experiment.test} (set WHAT_IF_OUT to keep traces)`]
+    ? [`node scripts/run.mjs --lab ${experiment.id} --out evidence.json`, `cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test ${experiment.test}`]
     : [`node scripts/run.mjs --experiment ${experimentPath} --package ${packageDir} --out evidence.json`];
   const base = { capturedAt, host: hostDescription(), reproduce, sourceRoot: values.lab ? 'flutter-what-if/labs' : 'user package' };
 
