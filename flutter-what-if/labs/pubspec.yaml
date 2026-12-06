@@ -1,0 +1,22 @@
+name: what_if_labs
+description: Executable baselines, alternatives and workloads for the Flutter What-If Engine flagship laboratories.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: 6.1.5+1
+  what_if_probe:
+    path: ../probe
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

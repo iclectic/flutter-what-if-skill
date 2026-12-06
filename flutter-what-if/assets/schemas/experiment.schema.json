@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/iclectic/flutter-what-if-engine-skill/schemas/experiment.schema.json",
+  "title": "Flutter What-If experiment definition",
+  "type": "object",
+  "required": ["schema", "id", "title", "question", "mode", "hypothesis", "baseline", "variants", "workloads", "contracts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "what-if/experiment@1" },
+    "id": { "$ref": "#/$defs/id" },
+    "title": { "$ref": "#/$defs/text" },
+    "laboratory": { "type": "integer", "minimum": 1 },
+    "question": { "$ref": "#/$defs/text" },
+    "summary": { "$ref": "#/$defs/text" },
+    "mode": { "enum": ["guided", "source-analysis", "controlled-experiment", "runtime-investigation", "architecture-comparison", "regression-investigation", "break-even"] },
+    "levels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "beginner": { "$ref": "#/$defs/text" },
+        "developer": { "$ref": "#/$defs/text" },
+        "internals": { "$ref": "#/$defs/text" }
+      }
+    },
+    "hypothesis": {
+      "type": "object",
+      "required": ["statement", "intervention", "expected", "independent", "dependent", "controlled", "falsification", "origin"],
+      "additionalProperties": false,
+      "properties": {
+        "statement": { "$ref": "#/$defs/text" },
+        "intervention": { "$ref": "#/$defs/text" },
+        "expected": { "$ref": "#/$defs/text" },
+        "origin": { "enum": ["user-defined", "agent-generated"] },
+        "independent": { "$ref": "#/$defs/textList" },
+        "dependent": { "$ref": "#/$defs/textList" },
+        "controlled": { "$ref": "#/$defs/textList" },
+        "constraints": { "$ref": "#/$defs/textList" },
+        "confounders": { "$ref": "#/$defs/textList" },
+        "acceptance": { "$ref": "#/$defs/textList" },
+        "falsification": { "$ref": "#/$defs/textList" },
+        "assumptions": { "$ref": "#/$defs/textList" }
+      }
+    },
+    "baseline": { "$ref": "#/$defs/id" },
+    "variants": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "summary", "files"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "$ref": "#/$defs/text" },
+          "summary": { "$ref": "#/$defs/text" },
+          "intervention": { "$ref": "#/$defs/text" },
+          "hypothesis": { "$ref": "#/$defs/text" },
+          "files": { "type": "array", "items": { "$ref": "#/$defs/path" } },
+          "variables": { "type": "integer", "minimum": 0 },
+          "attribution": { "$ref": "#/$defs/text" },
+          "intendedChanges": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "costs": { "$ref": "#/$defs/textList" },
+          "limitations": { "$ref": "#/$defs/textList" }
+        }
+      }
+    },
+    "workloads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "interactions"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "$ref": "#/$defs/text" },
+          "description": { "$ref": "#/$defs/text" },
+          "seed": { "type": "integer" },
+          "interactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "$ref": "#/$defs/id" },
+                "label": { "$ref": "#/$defs/text" },
+                "milestone": { "$ref": "#/$defs/text" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "kind", "category", "essential"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "$ref": "#/$defs/text" },
+          "description": { "$ref": "#/$defs/text" },
+          "kind": { "enum": ["differential", "property", "no-errors", "lifecycle-balanced"] },
+          "category": { "enum": ["visible-output", "state-transition", "interaction", "navigation", "event-ordering", "error-handling", "loading", "state-preservation", "side-effect", "callback", "disposal", "accessibility", "persistence", "network"] },
+          "essential": { "type": "boolean" },
+          "observation": { "$ref": "#/$defs/key" },
+          "expect": {},
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "appliesTo": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+        }
+      }
+    },
+    "measures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "unit", "direction"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "$ref": "#/$defs/text" },
+          "description": { "$ref": "#/$defs/text" },
+          "unit": { "$ref": "#/$defs/text" },
+          "direction": { "enum": ["lower", "higher", "none"] },
+          "primary": { "type": "boolean" },
+          "labels": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "causes": { "type": "array", "items": { "enum": ["initial", "scheduled", "parent"] } }
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "layer"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "label": { "$ref": "#/$defs/text" },
+              "detail": { "$ref": "#/$defs/text" },
+              "layer": { "type": "integer", "minimum": 0, "maximum": 8 }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "label", "evidence"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "$ref": "#/$defs/id" },
+              "to": { "$ref": "#/$defs/id" },
+              "label": { "$ref": "#/$defs/text" },
+              "evidence": { "enum": ["observed", "test", "documented", "inferred", "hypothetical", "unresolved"] },
+              "claim": { "$ref": "#/$defs/id" },
+              "measure": { "$ref": "#/$defs/id" },
+              "source": { "$ref": "#/$defs/url" },
+              "needed": { "$ref": "#/$defs/text" },
+              "variants": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+            }
+          }
+        }
+      }
+    },
+    "tradeoffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "basis"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "$ref": "#/$defs/text" },
+          "basis": { "enum": ["contracts", "measure", "assessment"] },
+          "measure": { "$ref": "#/$defs/id" },
+          "contracts": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "assessments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["rank", "note"],
+              "additionalProperties": false,
+              "properties": {
+                "rank": { "type": "integer", "minimum": 0, "maximum": 4 },
+                "note": { "$ref": "#/$defs/text" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "counterexample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant", "contract", "budget", "seed"],
+      "properties": {
+        "variant": { "$ref": "#/$defs/id" },
+        "contract": { "$ref": "#/$defs/id" },
+        "budget": { "type": "integer", "minimum": 1 },
+        "seed": { "type": "integer" },
+        "alphabet": { "$ref": "#/$defs/textList" }
+      }
+    },
+    "test": { "$ref": "#/$defs/path" },
+    "package": { "$ref": "#/$defs/path" },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "url"],
+        "additionalProperties": false,
+        "properties": { "title": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/url" } }
+      }
+    },
+    "limitations": { "$ref": "#/$defs/textList" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.]{0,63}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "textList": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "path": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9_./-]{1,200}$" },
+    "url": { "type": "string", "pattern": "^https://[^\\s\"'<>]+$" }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "state-ownership",
+  "laboratory": 1,
+  "title": "State Ownership What-If",
+  "question": "What would happen if I moved pagesRead out of SessionScreen and into the PagesPanel that displays it?",
+  "summary": "A reading-session screen keeps a page counter in its top-level State. Every “+1 page” tap rebuilds the header and an unrelated activity feed. Three alternatives change who owns the counter or how the change is delivered, and the same seven interactions are replayed against each.",
+  "mode": "controlled-experiment",
+  "levels": {
+    "beginner": "When a widget calls setState, Flutter rebuilds that widget and passes fresh settings down to its children. Moving the counter into the small panel that shows it means less gets rebuilt — but the panel now forgets the count whenever it leaves the screen.",
+    "developer": "Relocating state narrows the setState scope to PagesPanel, so Header and ActivityFeed stop rebuilding on each tap. The State object now lives and dies with the panel, so switching tabs disposes it. A parent-owned ValueNotifier keeps the narrow scope without tying the value to the panel's lifetime.",
+    "internals": "setState marks the owning StatefulElement dirty; BuildOwner.buildScope rebuilds it, and ComponentElement.performRebuild calls updateChild for each child, which forces an update for any child whose configuration is a new instance. The probe separates these causes with the public Element.dirty flag. Removing PagesPanel from the tree unmounts its element and disposes its State; reinsertion runs initState on a new State."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Moving pagesRead from SessionScreen into PagesPanel will stop Header, ActivityFeed and SessionScreen from building on every “+1 page” tap, without changing what the user sees or the analytics events sent.",
+    "intervention": "Relocate the pagesRead field and its setState call from _SessionScreenState into a new _PagesPanelState.",
+    "expected": "Builds outside the counter subtree during “+1 page” taps fall from 3 per tap to 0. Visible output and analytics events stay identical at every step.",
+    "independent": ["The owner of pagesRead and the mechanism that schedules its rebuild"],
+    "dependent": ["Build executions per instrumented widget, split by cause", "Visible text after every interaction", "Identity and lifetime of State objects", "Analytics side effects"],
+    "controlled": ["Flutter 3.50.2 and Dart 3.14.2 for every variant in one test process", "Identical widget tree apart from the declared change (shared.dart is common to all variants)", "Identical initial state and the same seven-interaction workload", "One frame pumped after every interaction", "The same MaterialApp host and test surface size"],
+    "constraints": ["The count must survive switching between the Progress and Notes tabs", "One analytics event with the running total must be sent per tap"],
+    "confounders": ["ActivityFeed rebuilds only because a new widget instance is created in SessionScreen.build; a stable instance removes that build without moving state (tested as stable-sibling)", "Debug-mode widget tests include assertion overhead and are not representative of frame cost", "Only instrumented widgets are counted; framework widgets such as Row and Text also rebuild but are not recorded"],
+    "acceptance": ["Every essential contract passes", "Builds outside the counter subtree during taps are lower than the baseline"],
+    "falsification": ["Builds outside the counter subtree during taps do not fall", "Visible output differs from the baseline at any step", "The page count is lost or wrong after switching tabs", "Analytics events differ from the baseline", "Any framework error is raised or a State is left undisposed"],
+    "assumptions": ["Switching tabs removes the inactive panel from the tree, as in the baseline"]
+  },
+  "baseline": "parent-set-state",
+  "variants": [
+    {
+      "id": "parent-set-state",
+      "label": "Parent-owned setState",
+      "summary": "The original code. SessionScreen owns pagesRead and calls setState.",
+      "files": ["lib/state_ownership/parent_set_state.dart"],
+      "variables": 0
+    },
+    {
+      "id": "child-owned",
+      "label": "Child-owned state",
+      "summary": "pagesRead and its setState move into a StatefulWidget PagesPanel.",
+      "intervention": "Move the field and setState into the child that displays it.",
+      "hypothesis": "Narrows rebuilds to PagesPanel without behavioural change.",
+      "files": ["lib/state_ownership/child_owned.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the owner of pagesRead.",
+      "limitations": ["The State's lifetime is now tied to the panel's presence in the tree."]
+    },
+    {
+      "id": "parent-notifier",
+      "label": "Parent-owned ValueNotifier",
+      "summary": "SessionScreen keeps ownership but stores pagesRead in a ValueNotifier read by a ValueListenableBuilder.",
+      "intervention": "Keep the owner; deliver changes through a Listenable instead of setState.",
+      "hypothesis": "Narrows rebuilds to the builder while keeping the value alive across tab switches.",
+      "files": ["lib/state_ownership/parent_notifier.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the notification mechanism. Ownership is unchanged.",
+      "costs": ["Adds a ValueNotifier whose disposal the owner must remember, and a builder in PagesPanel."]
+    },
+    {
+      "id": "stable-sibling",
+      "label": "Stable sibling instance",
+      "summary": "Ownership is unchanged. The ActivityFeed widget instance is created once and reused.",
+      "intervention": "Reuse one ActivityFeed configuration so parent rebuilds can skip it.",
+      "hypothesis": "Removes the ActivityFeed build without touching state ownership.",
+      "files": ["lib/state_ownership/stable_sibling.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: ActivityFeed's configuration identity.",
+      "costs": ["Header and SessionScreen still build on every tap.", "The cached instance silently stops reflecting changes if ActivityFeed later takes arguments that vary."]
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Seven interactions",
+      "description": "Three taps, an unrelated header change, a round trip to the Notes tab and a final tap.",
+      "interactions": [
+        { "id": "add-page", "label": "Tap “+1 page”" },
+        { "id": "add-page", "label": "Tap “+1 page”" },
+        { "id": "add-page", "label": "Tap “+1 page”" },
+        { "id": "toggle-compact", "label": "Toggle compact header" },
+        { "id": "show-notes", "label": "Switch to the Notes tab", "milestone": "Counter leaves the tree" },
+        { "id": "show-progress", "label": "Switch back to Progress", "milestone": "Counter re-enters the tree" },
+        { "id": "add-page", "label": "Tap “+1 page”" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "Visible text matches the baseline after every interaction", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "progress-matches-actions", "title": "The page count shown equals the number of taps made", "description": "Model-based oracle: the workload counts its own taps and compares them with the displayed value whenever the counter is visible.", "kind": "property", "observation": "progressMatchesActions", "expect": true, "category": "state-preservation", "essential": true },
+    { "id": "analytics-effects", "title": "Analytics events and their totals match the baseline", "kind": "differential", "observation": "effects", "category": "side-effect", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true },
+    { "id": "states-disposed", "title": "Every instrumented State is disposed when the screen is removed", "kind": "lifecycle-balanced", "category": "disposal", "essential": true }
+  ],
+  "measures": [
+    { "id": "outside-counter-builds", "label": "Builds outside the counter during taps", "description": "Build executions of SessionScreen, Header and ActivityFeed during the four “+1 page” interactions.", "unit": "builds", "direction": "lower", "primary": true, "labels": ["SessionScreen", "Header", "ActivityFeed"], "steps": ["add-page"] },
+    { "id": "all-builds", "label": "All instrumented builds", "description": "Every recorded build across the whole workload, including the initial mount.", "unit": "builds", "direction": "lower" },
+    { "id": "counter-builds", "label": "Counter builds during taps", "description": "Builds of the widgets that display the count during taps. Expected to stay at one per tap.", "unit": "builds", "direction": "none", "labels": ["PagesPanel", "PagesText"], "steps": ["add-page"] }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "decision", "label": "Ownership decision", "detail": "Where pagesRead lives and how changes are announced", "layer": 0 },
+      { "id": "dirty", "label": "Element marked dirty", "detail": "setState or a Listenable marks one element for rebuild", "layer": 1 },
+      { "id": "lifetime", "label": "State lifetime", "detail": "A State lives as long as its element stays mounted", "layer": 1 },
+      { "id": "scope", "label": "Rebuild scope", "detail": "The dirty element builds; children with new configurations update", "layer": 2 },
+      { "id": "configs", "label": "Child configurations", "detail": "New widget instances force updates; identical ones are skipped", "layer": 3 },
+      { "id": "visible", "label": "Visible behaviour", "detail": "Text shown and analytics sent", "layer": 3 },
+      { "id": "frame", "label": "Frame cost", "detail": "Layout, paint and UI-thread time", "layer": 4 }
+    ],
+    "edges": [
+      { "from": "decision", "to": "dirty", "label": "setState in SessionScreen marks the whole screen dirty", "evidence": "test", "claim": "owner-set-state-schedules-owner", "variants": ["parent-set-state", "stable-sibling"], "source": "https://api.flutter.dev/flutter/widgets/State/setState.html" },
+      { "from": "decision", "to": "dirty", "label": "setState in PagesPanel marks only the panel dirty", "evidence": "test", "claim": "child-owned-narrows-scope", "variants": ["child-owned"] },
+      { "from": "decision", "to": "dirty", "label": "The notifier marks only the ValueListenableBuilder dirty", "evidence": "test", "claim": "listenable-builder-narrows-scope", "variants": ["parent-notifier"], "source": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html" },
+      { "from": "dirty", "to": "scope", "label": "The dirty element builds and passes new configurations to its children", "evidence": "observed", "measure": "outside-counter-builds" },
+      { "from": "scope", "to": "configs", "label": "An identical ActivityFeed instance lets updateChild skip the feed", "evidence": "test", "claim": "identical-instance-skips-update", "variants": ["stable-sibling"], "source": "https://api.flutter.dev/flutter/widgets/Element/updateChild.html" },
+      { "from": "decision", "to": "lifetime", "label": "Child-owned state is disposed when the Notes tab removes the panel", "evidence": "test", "claim": "removal-disposes-state", "variants": ["child-owned"], "source": "https://api.flutter.dev/flutter/widgets/State/dispose.html" },
+      { "from": "lifetime", "to": "visible", "label": "Returning to Progress shows 0 pages instead of 3", "evidence": "observed", "variants": ["child-owned"] },
+      { "from": "scope", "to": "visible", "label": "Narrower rebuilds leave the text and analytics unchanged", "evidence": "observed", "variants": ["parent-notifier", "stable-sibling"] },
+      { "from": "scope", "to": "frame", "label": "Fewer builds may reduce UI-thread time per frame", "evidence": "hypothetical", "needed": "Profile-mode frame timings on a physical device under the same interaction sequence. Build counts from a debug widget test cannot establish frame cost." },
+      { "from": "configs", "to": "frame", "label": "Skipped updates may avoid layout and paint work", "evidence": "unresolved", "needed": "Layout and paint tracing (debugProfileLayoutsEnabled, debugProfilePaintsEnabled) in profile mode, comparing the same frames." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness", "basis": "contracts", "contracts": ["visible-output", "progress-matches-actions", "analytics-effects", "no-framework-errors", "states-disposed"] },
+    { "id": "rebuild-scope", "label": "Rebuild scope", "basis": "measure", "measure": "outside-counter-builds" },
+    { "id": "state-preservation", "label": "State preservation", "basis": "contracts", "contracts": ["progress-matches-actions"] },
+    {
+      "id": "complexity", "label": "Implementation complexity", "basis": "assessment",
+      "assessments": {
+        "parent-set-state": { "rank": 0, "note": "One int and one setState in the screen." },
+        "child-owned": { "rank": 0, "note": "Same amount of code, moved into the panel." },
+        "parent-notifier": { "rank": 2, "note": "Adds a ValueNotifier with an explicit dispose and a builder." },
+        "stable-sibling": { "rank": 1, "note": "One cached field whose correctness depends on ActivityFeed never taking changing arguments." }
+      }
+    },
+    {
+      "id": "shared-access", "label": "Access from other widgets", "basis": "assessment",
+      "assessments": {
+        "parent-set-state": { "rank": 0, "note": "The screen can pass the count anywhere below it." },
+        "child-owned": { "rank": 3, "note": "Only PagesPanel can read the count. A header summary would need the state lifted back or a callback." },
+        "parent-notifier": { "rank": 0, "note": "Any descendant can listen to the notifier." },
+        "stable-sibling": { "rank": 0, "note": "Unchanged from the baseline." }
+      }
+    }
+  ],
+  "test": "test/state_ownership_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "State.setState (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/State/setState.html" },
+    { "title": "Element.updateChild (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/Element/updateChild.html" },
+    { "title": "ValueListenableBuilder (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html" },
+    { "title": "Inside Flutter", "url": "https://docs.flutter.dev/resources/inside-flutter" },
+    { "title": "Performance best practices", "url": "https://docs.flutter.dev/perf/best-practices" },
+    { "title": "Framework source: ComponentElement.performRebuild at 7ba05ddf9b", "url": "https://github.com/flutter/flutter/blob/7ba05ddf9b7af365a5d690bd7c42718d74a17a75/packages/flutter/lib/src/widgets/framework.dart#L5828" }
+  ],
+  "limitations": [
+    "Build counts come from a debug-mode widget test and describe instrumented widgets only.",
+    "No frame, layout or paint timing was measured. Claims about frame cost remain hypotheses.",
+    "Seven interactions do not prove equivalence for all interaction sequences."
+  ]
+}
