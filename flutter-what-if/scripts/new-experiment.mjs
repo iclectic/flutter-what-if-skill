@@ -16,7 +16,7 @@ const usage = `Usage: node scripts/new-experiment.mjs --id ID --title TITLE --qu
   --workspace DIR  Experiment workspace (an isolated copy, or a new package)
   --project DIR    The original project; the workspace may not be inside it`;
 
-const { values } = parseArgs({ options: {
+const options = () => parseArgs({ options: {
   id: { type: 'string' }, title: { type: 'string' }, question: { type: 'string' },
   variants: { type: 'string' }, workspace: { type: 'string' }, project: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
@@ -104,6 +104,7 @@ Widget app() => const Screen();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const { values } = options();
   try {
     if (values.help) console.log(usage);
     else for (const path of scaffold(values)) console.log(`created ${path}`);

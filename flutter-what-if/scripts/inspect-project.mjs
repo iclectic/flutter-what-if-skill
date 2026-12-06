@@ -16,7 +16,7 @@ const usage = `Usage: node scripts/inspect-project.mjs PROJECT [--out FILE] [--i
   --include-tests   Also parse PROJECT/test
   --summary         Print a short human-readable summary instead of JSON`;
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+const options = () => parseArgs({ allowPositionals: true, options: {
   out: { type: 'string' }, 'include-tests': { type: 'boolean' }, summary: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
 } });
 
@@ -33,11 +33,12 @@ function run(command, args, options = {}) {
 }
 
 function main() {
+  const { values, positionals } = options();
   if (values.help || positionals.length !== 1) return console.log(usage);
   const project = realpathSync(resolve(positionals[0]));
+  if (values.out && insideDirectory(resolve(values.out), project)) throw new Error('Refusing to write inside the inspected project. Choose an --out path outside it.');
   const scratch = mkdtempSync(join(os.tmpdir(), 'what-if-inspect-'));
   const out = resolve(values.out ?? join(scratch, 'analysis.json'));
-  if (insideDirectory(out, project)) throw new Error('Refusing to write inside the inspected project. Choose an --out path outside it.');
   try {
     if (!existsSync(join(analysisDir, '.dart_tool', 'package_config.json'))) {
       run('dart', ['pub', 'get', '--offline'], { cwd: analysisDir });

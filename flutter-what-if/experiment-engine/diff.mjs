@@ -48,15 +48,33 @@ export function hunks(lines, context = 3) {
   return result;
 }
 
+const noEol = '\u0000';
+
+// Marks a last line without a newline so that it differs from the same text
+// with one, as it does for patch tools.
+function patchLines(text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  else lines[lines.length - 1] += noEol;
+  return lines.join('\n');
+}
+
+/** A unified diff that `git apply` and `patch` accept. */
 export function unifiedDiff(before, after, beforeName, afterName) {
   const output = [`--- ${beforeName}`, `+++ ${afterName}`];
-  for (const hunk of hunks(diffLines(before, after))) {
-    const start = hunk.find(line => line.before)?.before ?? 0;
-    const startAfter = hunk.find(line => line.after)?.after ?? 0;
+  for (const hunk of hunks(diffLines(patchLines(before), patchLines(after)))) {
+    const firstBefore = hunk.find(line => line.before)?.before;
+    const firstAfter = hunk.find(line => line.after)?.after;
     const beforeCount = hunk.filter(line => line.kind !== 'added').length;
     const afterCount = hunk.filter(line => line.kind !== 'removed').length;
+    const start = beforeCount ? firstBefore : (hunk.findLast(line => line.before)?.before ?? 0);
+    const startAfter = afterCount ? firstAfter : (hunk.findLast(line => line.after)?.after ?? 0);
     output.push(`@@ -${start},${beforeCount} +${startAfter},${afterCount} @@`);
-    for (const line of hunk) output.push(`${line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' '}${line.text}`);
+    for (const line of hunk) {
+      const prefix = line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' ';
+      if (line.text.endsWith(noEol)) output.push(`${prefix}${line.text.slice(0, -1)}`, '\\ No newline at end of file');
+      else output.push(`${prefix}${line.text}`);
+    }
   }
   return output.join('\n') + '\n';
 }

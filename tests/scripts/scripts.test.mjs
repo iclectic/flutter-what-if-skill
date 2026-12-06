@@ -152,3 +152,42 @@ test('report and gallery command lines reject unknown input', () => {
   for (const id of recordedIds) assert.ok(existsSync(join(dir, 'labs', `${id}.html`)), id);
   assert.ok(existsSync(join(dir, 'index.html')) && existsSync(join(dir, 'laboratory.html')) && existsSync(join(dir, '.nojekyll')));
 });
+
+const { createWorkspace, addProbe } = await import(join(skillRoot, 'scripts', 'isolate.mjs'));
+const { proposePatch } = await import(join(skillRoot, 'scripts', 'patch.mjs'));
+
+test('a workspace is a copy with the probe added, created outside the project', () => {
+  const project = temp('what-if-app-');
+  writeFileSync(join(project, 'pubspec.yaml'), 'name: app\ndependencies:\n  flutter:\n    sdk: flutter\n');
+  mkdirSync(join(project, 'lib'));
+  writeFileSync(join(project, 'lib', 'main.dart'), 'void main() {}\n');
+  const before = fingerprint(project);
+  const into = join(temp('what-if-ws-'), 'ws');
+  const manifest = createWorkspace(project, into);
+  assert.equal(fingerprint(project), before);
+  assert.match(readFileSync(join(manifest.workspace, 'pubspec.yaml'), 'utf8'), /dev_dependencies:\n  what_if_probe:\n    path: ".*probe"/);
+  assert.equal(readJson(join(manifest.workspace, '.what-if-workspace.json')).original, manifest.original);
+  assert.throws(() => createWorkspace(project, join(project, 'nested')), /outside the original project/);
+  assert.throws(() => createWorkspace(project, into), /not empty/);
+  assert.equal(addProbe('dev_dependencies:\n  what_if_probe: any\n'), 'dev_dependencies:\n  what_if_probe: any\n');
+});
+
+test('patches are proposed outside the project and apply cleanly with git', () => {
+  const project = temp('what-if-patch-');
+  const git = (...args) => spawnSync('git', ['-C', project, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' });
+  git('init', '-q');
+  mkdirSync(join(project, 'lib'));
+  writeFileSync(join(project, 'lib', 'a.dart'), 'one\ntwo\nthree\n');
+  git('add', '.');
+  git('commit', '-qm', 'init');
+  const scratch = temp('what-if-patch-out-');
+  writeFileSync(join(scratch, 'candidate.dart'), 'one\n2\nthree\nfour');
+  const result = proposePatch({ project, file: 'lib/a.dart', candidate: join(scratch, 'candidate.dart'), out: join(scratch, 'change.patch') });
+  assert.equal(readFileSync(join(project, 'lib', 'a.dart'), 'utf8'), 'one\ntwo\nthree\n', 'nothing applied');
+  assert.equal(result.uncommittedChanges, false);
+  assert.equal(git('apply', '--check', result.patch).status, 0);
+  git('apply', result.patch);
+  assert.equal(readFileSync(join(project, 'lib', 'a.dart'), 'utf8'), 'one\n2\nthree\nfour');
+  assert.throws(() => proposePatch({ project, file: '../escape.dart', candidate: join(scratch, 'candidate.dart'), out: join(scratch, 'x.patch') }), /not a file inside the project/);
+  assert.throws(() => proposePatch({ project, file: 'lib/a.dart', candidate: join(scratch, 'candidate.dart'), out: join(project, 'x.patch') }), /outside the project/);
+});

@@ -11,10 +11,11 @@ const excluded = new Set(['.dart_tool', 'build', '.git', '.idea', 'node_modules'
  * only read. Relative path dependencies are rewritten to absolute paths in the
  * copy so it resolves the same packages as the original.
  */
-export function isolatePackage(packageDir, { label = 'experiment' } = {}) {
+export function isolatePackage(packageDir, { label = 'experiment', into } = {}) {
   const source = resolve(packageDir);
   if (!existsSync(join(source, 'pubspec.yaml'))) throw new Error(`No pubspec.yaml in ${source}`);
-  const root = mkdtempSync(join(os.tmpdir(), `what-if-${label.replace(/[^a-z0-9-]/gi, '')}-`));
+  if (into && existsSync(into) && readdirSync(into).length) throw new Error(`${into} is not empty; choose a new workspace directory.`);
+  const root = into ? resolve(into) : mkdtempSync(join(os.tmpdir(), `what-if-${label.replace(/[^a-z0-9-]/gi, '')}-`));
   const target = join(root, basename(source));
   const skippedLinks = [];
   cpSync(source, target, {

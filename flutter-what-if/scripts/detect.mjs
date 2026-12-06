@@ -13,7 +13,7 @@ const usage = `Usage: node scripts/detect.mjs [--project DIR] [--devices]
   --project DIR  Also describe a Flutter project: pubspec, state packages, git state
   --devices      Also list connected devices (runs \`flutter devices\`, may be slow)`;
 
-const { values } = parseArgs({ options: {
+const options = () => parseArgs({ options: {
   project: { type: 'string' }, devices: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
 } });
 
@@ -52,6 +52,7 @@ export function describeProject(dir) {
 }
 
 function main() {
+  const { values } = options();
   if (values.help) return console.log(usage);
   const result = { capabilities: detectCapabilities({ includeDevices: values.devices }) };
   if (values.project) result.project = describeProject(values.project);
