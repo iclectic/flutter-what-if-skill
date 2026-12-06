@@ -1,0 +1,127 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "keys-identity",
+  "laboratory": 3,
+  "title": "Keys and Identity What-If",
+  "question": "What would happen if I gave each task row a key instead of leaving it unkeyed?",
+  "summary": "Each task row keeps a local “expanded” flag in its State. With no keys, adding a task to the top makes a different task appear expanded. Four keying strategies are compared over insertion, a reload with fresh objects, reordering and removal.",
+  "mode": "controlled-experiment",
+  "levels": {
+    "beginner": "Flutter reuses a row's memory for whichever task ends up in the same position. Without a name tag (a key), the “expanded” memory of one task can jump to another. A key tells Flutter which task the memory belongs to — but only if the key stays the same for the same task.",
+    "developer": "Without keys, Element.updateChildren matches old and new children by position and runtime type, so a State follows the slot, not the task. ValueKey(task.id) matches by identity that survives reloads. ObjectKey(task) matches by instance, so a reload with new objects recreates every State. A UniqueKey created in build never matches, and a key derived from the index is equivalent to positional matching.",
+    "internals": "updateChildren walks both lists from the top and bottom while Widget.canUpdate holds (same runtimeType and key), then builds a map of the remaining old keyed children and looks each new child up by key. Unkeyed children in the middle are matched in order. A State survives only when its element is updated in place; an unmatched key deactivates the old element and inflates a new one, calling dispose and initState."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Keying task rows by a stable identity will keep each row's expanded state with its task across insertion, reordering and removal, without recreating more row States than the original.",
+    "intervention": "Pass a key derived from the task to each TaskRow.",
+    "expected": "The expanded task stays expanded after every structural change. Row States created after mounting stay at 1 (the inserted task).",
+    "independent": ["The key given to each TaskRow"],
+    "dependent": ["Which task shows its details after every interaction", "Row States created and disposed", "Row builds"],
+    "controlled": ["Flutter 3.50.2 and Dart 3.14.2", "The same TaskList and TaskRow code; only the key function differs", "The same five-interaction workload"],
+    "constraints": ["A task's expanded state must belong to the task, not to its position"],
+    "confounders": ["Task titles are unique in this workload, so the oracle can identify tasks by title"],
+    "acceptance": ["Expanded state follows its task after insertion, reordering, removal and reload", "No framework errors and every State disposed"],
+    "falsification": ["A different task appears expanded after a structural change", "The expanded task collapses after a reload", "More row States are created than in the original"],
+    "assumptions": ["Task ids are unique and stable across reloads"]
+  },
+  "baseline": "unkeyed",
+  "variants": [
+    { "id": "unkeyed", "label": "No key", "summary": "The original code. Rows are matched by position.", "files": ["lib/keys_identity/unkeyed.dart"], "variables": 0 },
+    {
+      "id": "value-key", "label": "ValueKey(task.id)", "summary": "Each row is keyed by its task's stable id.",
+      "intervention": "key: ValueKey(task.id)", "hypothesis": "State follows the task across every change.",
+      "files": ["lib/keys_identity/value_key.dart"], "variables": 1, "attribution": "One variable changed: the row key.",
+      "intendedChanges": ["visible-output"]
+    },
+    {
+      "id": "object-key", "label": "ObjectKey(task)", "summary": "Each row is keyed by the task instance.",
+      "intervention": "key: ObjectKey(task)", "hypothesis": "State follows the task while instances are reused.",
+      "files": ["lib/keys_identity/object_key.dart"], "variables": 1, "attribution": "One variable changed: the row key.",
+      "intendedChanges": ["visible-output"]
+    },
+    {
+      "id": "unique-key", "label": "UniqueKey()", "summary": "A new UniqueKey is created for each row on every build.",
+      "intervention": "key: UniqueKey()", "hypothesis": "A common attempt to “force” correct rows.",
+      "files": ["lib/keys_identity/unique_key.dart"], "variables": 1, "attribution": "One variable changed: the row key."
+    },
+    {
+      "id": "index-key", "label": "ValueKey(index)", "summary": "Each row is keyed by its position in the list.",
+      "intervention": "key: ValueKey(index)", "hypothesis": "Looks like a key but encodes position.",
+      "files": ["lib/keys_identity/index_key.dart"], "variables": 1, "attribution": "One variable changed: the row key."
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Expand, then restructure",
+      "description": "The user expands one task; the list then gains a task at the top, reloads from storage, reverses and loses its first task.",
+      "interactions": [
+        { "id": "expand", "label": "Expand “Write report”" },
+        { "id": "add-top", "label": "Add a task to the top", "milestone": "Positions shift" },
+        { "id": "refresh", "label": "Refresh with reloaded tasks", "milestone": "New objects, same ids" },
+        { "id": "reverse", "label": "Reverse the order" },
+        { "id": "remove-first", "label": "Remove the first task" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "expansion-follows-structure", "title": "Expanded state stays with its task when the list is restructured", "description": "Metamorphic check: a structural change may remove tasks, but the remaining tasks that were expanded before it must be exactly the ones expanded after it.", "kind": "property", "observation": "expansionFollowsTask", "expect": true, "steps": ["add-top", "reverse", "remove-first"], "category": "state-preservation", "essential": true },
+    { "id": "expansion-survives-reload", "title": "Expanded state survives reloading the same tasks", "description": "The same check, applied to a reload that returns new objects with the same ids.", "kind": "property", "observation": "expansionFollowsTask", "expect": true, "steps": ["refresh"], "category": "state-preservation", "essential": true },
+    { "id": "visible-output", "title": "Visible text matches the baseline after every interaction", "description": "Variants that intend to fix the baseline's state attribution declare this difference as intended.", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true },
+    { "id": "states-disposed", "title": "Every row State is disposed", "kind": "lifecycle-balanced", "category": "disposal", "essential": true }
+  ],
+  "measures": [
+    { "id": "row-states-created", "label": "Row States created after mounting", "description": "initState calls on TaskRow during the four structural changes.", "unit": "States", "direction": "lower", "primary": true, "event": "initState", "labels": ["TaskRow"], "steps": ["add-top", "refresh", "reverse", "remove-first"] },
+    { "id": "row-states-disposed", "label": "Row States disposed before unmount", "description": "dispose calls on TaskRow during the structural changes.", "unit": "States", "direction": "lower", "event": "dispose", "labels": ["TaskRow"], "steps": ["add-top", "refresh", "reverse", "remove-first"] },
+    { "id": "row-builds", "label": "Row builds", "description": "TaskRow builds across the workload.", "unit": "builds", "direction": "none", "labels": ["TaskRow"] }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "key", "label": "Key strategy", "detail": "What identifies a row between builds", "layer": 0 },
+      { "id": "match", "label": "Element matching", "detail": "updateChildren pairs old elements with new widgets", "layer": 1 },
+      { "id": "reuse", "label": "State reused", "detail": "The element is updated in place", "layer": 2 },
+      { "id": "recreate", "label": "State recreated", "detail": "dispose, then initState on a new State", "layer": 2 },
+      { "id": "expanded", "label": "Which task is expanded", "detail": "What the user sees", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "key", "to": "match", "label": "Unkeyed and index-keyed rows are matched by position", "evidence": "test", "claim": "position-matching-moves-state", "variants": ["unkeyed", "index-key"], "source": "https://api.flutter.dev/flutter/widgets/Element/updateChildren.html" },
+      { "from": "match", "to": "reuse", "label": "The State at a position is reused for whichever task is now there", "evidence": "observed", "variants": ["unkeyed", "index-key"] },
+      { "from": "reuse", "to": "expanded", "label": "Inserting above the expanded row expands the wrong task", "evidence": "test", "claim": "position-matching-moves-state", "variants": ["unkeyed"] },
+      { "from": "reuse", "to": "expanded", "label": "Index keys reproduce the positional result", "evidence": "test", "claim": "index-key-equals-position", "variants": ["index-key"] },
+      { "from": "key", "to": "match", "label": "A stable id matches the same task across reloads and moves", "evidence": "test", "claim": "value-key-preserves-identity", "variants": ["value-key"], "source": "https://api.flutter.dev/flutter/foundation/ValueKey-class.html" },
+      { "from": "match", "to": "reuse", "label": "Each task keeps its own State", "evidence": "observed", "variants": ["value-key"] },
+      { "from": "key", "to": "recreate", "label": "Reloaded instances are new ObjectKeys, so every row State is recreated", "evidence": "test", "claim": "object-key-resets-on-reload", "variants": ["object-key"], "source": "https://api.flutter.dev/flutter/widgets/ObjectKey-class.html" },
+      { "from": "key", "to": "recreate", "label": "A UniqueKey never matches, so every rebuild recreates every row", "evidence": "test", "claim": "unique-key-recreates-state", "variants": ["unique-key"], "source": "https://api.flutter.dev/flutter/foundation/UniqueKey-class.html" },
+      { "from": "recreate", "to": "expanded", "label": "Recreated States start collapsed", "evidence": "observed", "variants": ["object-key", "unique-key"] },
+      { "from": "recreate", "to": "expanded", "label": "Recreating rows also discards focus, scroll offsets and animations held in their subtrees", "evidence": "inferred", "variants": ["object-key", "unique-key"], "needed": "A workload with a focused TextField or a running animation inside a row." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness", "basis": "contracts", "contracts": ["expansion-follows-structure", "expansion-survives-reload", "no-framework-errors", "states-disposed"] },
+    { "id": "state-churn", "label": "Row States created", "basis": "measure", "measure": "row-states-created" },
+    {
+      "id": "requirements", "label": "What it requires of the data", "basis": "assessment",
+      "assessments": {
+        "unkeyed": { "rank": 0, "note": "Nothing." },
+        "value-key": { "rank": 1, "note": "A unique, stable id per task." },
+        "object-key": { "rank": 2, "note": "That task instances are never replaced, which reloading breaks." },
+        "unique-key": { "rank": 0, "note": "Nothing, and it preserves nothing." },
+        "index-key": { "rank": 0, "note": "Nothing beyond position." }
+      }
+    }
+  ],
+  "test": "test/keys_identity_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "Key (Flutter API)", "url": "https://api.flutter.dev/flutter/foundation/Key-class.html" },
+    { "title": "Element.updateChildren (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/Element/updateChildren.html" },
+    { "title": "Widget.canUpdate (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/Widget/canUpdate.html" },
+    { "title": "When to use keys (Flutter team, video)", "url": "https://www.youtube.com/watch?v=kn0EOS-ZiIc" }
+  ],
+  "limitations": [
+    "One workload of five interactions. Other sequences, such as moving a task by drag and drop, were not run.",
+    "The oracle identifies tasks by title, which is unique in this workload only."
+  ]
+}

@@ -1,0 +1,4499 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "keys-identity--2026-12-06T23-17-38-928Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "keys-identity",
+  "laboratory": 3,
+  "title": "Keys and Identity What-If",
+  "question": "What would happen if I gave each task row a key instead of leaving it unkeyed?",
+  "summary": "Each task row keeps a local “expanded” flag in its State. With no keys, adding a task to the top makes a different task appear expanded. Four keying strategies are compared over insertion, a reload with fresh objects, reordering and removal.",
+  "mode": "controlled-experiment",
+  "levels": {
+   "beginner": "Flutter reuses a row's memory for whichever task ends up in the same position. Without a name tag (a key), the “expanded” memory of one task can jump to another. A key tells Flutter which task the memory belongs to — but only if the key stays the same for the same task.",
+   "developer": "Without keys, Element.updateChildren matches old and new children by position and runtime type, so a State follows the slot, not the task. ValueKey(task.id) matches by identity that survives reloads. ObjectKey(task) matches by instance, so a reload with new objects recreates every State. A UniqueKey created in build never matches, and a key derived from the index is equivalent to positional matching.",
+   "internals": "updateChildren walks both lists from the top and bottom while Widget.canUpdate holds (same runtimeType and key), then builds a map of the remaining old keyed children and looks each new child up by key. Unkeyed children in the middle are matched in order. A State survives only when its element is updated in place; an unmatched key deactivates the old element and inflates a new one, calling dispose and initState."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Keying task rows by a stable identity will keep each row's expanded state with its task across insertion, reordering and removal, without recreating more row States than the original.",
+   "intervention": "Pass a key derived from the task to each TaskRow.",
+   "expected": "The expanded task stays expanded after every structural change. Row States created after mounting stay at 1 (the inserted task).",
+   "independent": [
+    "The key given to each TaskRow"
+   ],
+   "dependent": [
+    "Which task shows its details after every interaction",
+    "Row States created and disposed",
+    "Row builds"
+   ],
+   "controlled": [
+    "Flutter 3.50.2 and Dart 3.14.2",
+    "The same TaskList and TaskRow code; only the key function differs",
+    "The same five-interaction workload"
+   ],
+   "constraints": [
+    "A task's expanded state must belong to the task, not to its position"
+   ],
+   "confounders": [
+    "Task titles are unique in this workload, so the oracle can identify tasks by title"
+   ],
+   "acceptance": [
+    "Expanded state follows its task after insertion, reordering, removal and reload",
+    "No framework errors and every State disposed"
+   ],
+   "falsification": [
+    "A different task appears expanded after a structural change",
+    "The expanded task collapses after a reload",
+    "More row States are created than in the original"
+   ],
+   "assumptions": [
+    "Task ids are unique and stable across reloads"
+   ]
+  },
+  "baseline": "unkeyed",
+  "variants": [
+   {
+    "id": "unkeyed",
+    "label": "No key",
+    "summary": "The original code. Rows are matched by position.",
+    "files": [
+     "lib/keys_identity/unkeyed.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "value-key",
+    "label": "ValueKey(task.id)",
+    "summary": "Each row is keyed by its task's stable id.",
+    "intervention": "key: ValueKey(task.id)",
+    "hypothesis": "State follows the task across every change.",
+    "files": [
+     "lib/keys_identity/value_key.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the row key.",
+    "intendedChanges": [
+     "visible-output"
+    ]
+   },
+   {
+    "id": "object-key",
+    "label": "ObjectKey(task)",
+    "summary": "Each row is keyed by the task instance.",
+    "intervention": "key: ObjectKey(task)",
+    "hypothesis": "State follows the task while instances are reused.",
+    "files": [
+     "lib/keys_identity/object_key.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the row key.",
+    "intendedChanges": [
+     "visible-output"
+    ]
+   },
+   {
+    "id": "unique-key",
+    "label": "UniqueKey()",
+    "summary": "A new UniqueKey is created for each row on every build.",
+    "intervention": "key: UniqueKey()",
+    "hypothesis": "A common attempt to “force” correct rows.",
+    "files": [
+     "lib/keys_identity/unique_key.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the row key."
+   },
+   {
+    "id": "index-key",
+    "label": "ValueKey(index)",
+    "summary": "Each row is keyed by its position in the list.",
+    "intervention": "key: ValueKey(index)",
+    "hypothesis": "Looks like a key but encodes position.",
+    "files": [
+     "lib/keys_identity/index_key.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the row key."
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Expand, then restructure",
+    "description": "The user expands one task; the list then gains a task at the top, reloads from storage, reverses and loses its first task.",
+    "interactions": [
+     {
+      "id": "expand",
+      "label": "Expand “Write report”"
+     },
+     {
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "milestone": "Positions shift"
+     },
+     {
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "milestone": "New objects, same ids"
+     },
+     {
+      "id": "reverse",
+      "label": "Reverse the order"
+     },
+     {
+      "id": "remove-first",
+      "label": "Remove the first task"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "expansion-follows-structure",
+    "title": "Expanded state stays with its task when the list is restructured",
+    "description": "Metamorphic check: a structural change may remove tasks, but the remaining tasks that were expanded before it must be exactly the ones expanded after it.",
+    "kind": "property",
+    "observation": "expansionFollowsTask",
+    "expect": true,
+    "steps": [
+     "add-top",
+     "reverse",
+     "remove-first"
+    ],
+    "category": "state-preservation",
+    "essential": true
+   },
+   {
+    "id": "expansion-survives-reload",
+    "title": "Expanded state survives reloading the same tasks",
+    "description": "The same check, applied to a reload that returns new objects with the same ids.",
+    "kind": "property",
+    "observation": "expansionFollowsTask",
+    "expect": true,
+    "steps": [
+     "refresh"
+    ],
+    "category": "state-preservation",
+    "essential": true
+   },
+   {
+    "id": "visible-output",
+    "title": "Visible text matches the baseline after every interaction",
+    "description": "Variants that intend to fix the baseline's state attribution declare this difference as intended.",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   },
+   {
+    "id": "states-disposed",
+    "title": "Every row State is disposed",
+    "kind": "lifecycle-balanced",
+    "category": "disposal",
+    "essential": true
+   }
+  ],
+  "measures": [
+   {
+    "id": "row-states-created",
+    "label": "Row States created after mounting",
+    "description": "initState calls on TaskRow during the four structural changes.",
+    "unit": "States",
+    "direction": "lower",
+    "primary": true,
+    "event": "initState",
+    "labels": [
+     "TaskRow"
+    ],
+    "steps": [
+     "add-top",
+     "refresh",
+     "reverse",
+     "remove-first"
+    ]
+   },
+   {
+    "id": "row-states-disposed",
+    "label": "Row States disposed before unmount",
+    "description": "dispose calls on TaskRow during the structural changes.",
+    "unit": "States",
+    "direction": "lower",
+    "event": "dispose",
+    "labels": [
+     "TaskRow"
+    ],
+    "steps": [
+     "add-top",
+     "refresh",
+     "reverse",
+     "remove-first"
+    ]
+   },
+   {
+    "id": "row-builds",
+    "label": "Row builds",
+    "description": "TaskRow builds across the workload.",
+    "unit": "builds",
+    "direction": "none",
+    "labels": [
+     "TaskRow"
+    ]
+   }
+  ],
+  "graph": {
+   "nodes": [
+    {
+     "id": "key",
+     "label": "Key strategy",
+     "detail": "What identifies a row between builds",
+     "layer": 0
+    },
+    {
+     "id": "match",
+     "label": "Element matching",
+     "detail": "updateChildren pairs old elements with new widgets",
+     "layer": 1
+    },
+    {
+     "id": "reuse",
+     "label": "State reused",
+     "detail": "The element is updated in place",
+     "layer": 2
+    },
+    {
+     "id": "recreate",
+     "label": "State recreated",
+     "detail": "dispose, then initState on a new State",
+     "layer": 2
+    },
+    {
+     "id": "expanded",
+     "label": "Which task is expanded",
+     "detail": "What the user sees",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "key",
+     "to": "match",
+     "label": "Unkeyed and index-keyed rows are matched by position",
+     "evidence": "test",
+     "claim": "position-matching-moves-state",
+     "variants": [
+      "unkeyed",
+      "index-key"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/Element/updateChildren.html"
+    },
+    {
+     "from": "match",
+     "to": "reuse",
+     "label": "The State at a position is reused for whichever task is now there",
+     "evidence": "observed",
+     "variants": [
+      "unkeyed",
+      "index-key"
+     ]
+    },
+    {
+     "from": "reuse",
+     "to": "expanded",
+     "label": "Inserting above the expanded row expands the wrong task",
+     "evidence": "test",
+     "claim": "position-matching-moves-state",
+     "variants": [
+      "unkeyed"
+     ]
+    },
+    {
+     "from": "reuse",
+     "to": "expanded",
+     "label": "Index keys reproduce the positional result",
+     "evidence": "test",
+     "claim": "index-key-equals-position",
+     "variants": [
+      "index-key"
+     ]
+    },
+    {
+     "from": "key",
+     "to": "match",
+     "label": "A stable id matches the same task across reloads and moves",
+     "evidence": "test",
+     "claim": "value-key-preserves-identity",
+     "variants": [
+      "value-key"
+     ],
+     "source": "https://api.flutter.dev/flutter/foundation/ValueKey-class.html"
+    },
+    {
+     "from": "match",
+     "to": "reuse",
+     "label": "Each task keeps its own State",
+     "evidence": "observed",
+     "variants": [
+      "value-key"
+     ]
+    },
+    {
+     "from": "key",
+     "to": "recreate",
+     "label": "Reloaded instances are new ObjectKeys, so every row State is recreated",
+     "evidence": "test",
+     "claim": "object-key-resets-on-reload",
+     "variants": [
+      "object-key"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/ObjectKey-class.html"
+    },
+    {
+     "from": "key",
+     "to": "recreate",
+     "label": "A UniqueKey never matches, so every rebuild recreates every row",
+     "evidence": "test",
+     "claim": "unique-key-recreates-state",
+     "variants": [
+      "unique-key"
+     ],
+     "source": "https://api.flutter.dev/flutter/foundation/UniqueKey-class.html"
+    },
+    {
+     "from": "recreate",
+     "to": "expanded",
+     "label": "Recreated States start collapsed",
+     "evidence": "observed",
+     "variants": [
+      "object-key",
+      "unique-key"
+     ]
+    },
+    {
+     "from": "recreate",
+     "to": "expanded",
+     "label": "Recreating rows also discards focus, scroll offsets and animations held in their subtrees",
+     "evidence": "inferred",
+     "variants": [
+      "object-key",
+      "unique-key"
+     ],
+     "needed": "A workload with a focused TextField or a running animation inside a row."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness",
+    "basis": "contracts",
+    "contracts": [
+     "expansion-follows-structure",
+     "expansion-survives-reload",
+     "no-framework-errors",
+     "states-disposed"
+    ]
+   },
+   {
+    "id": "state-churn",
+    "label": "Row States created",
+    "basis": "measure",
+    "measure": "row-states-created"
+   },
+   {
+    "id": "requirements",
+    "label": "What it requires of the data",
+    "basis": "assessment",
+    "assessments": {
+     "unkeyed": {
+      "rank": 0,
+      "note": "Nothing."
+     },
+     "value-key": {
+      "rank": 1,
+      "note": "A unique, stable id per task."
+     },
+     "object-key": {
+      "rank": 2,
+      "note": "That task instances are never replaced, which reloading breaks."
+     },
+     "unique-key": {
+      "rank": 0,
+      "note": "Nothing, and it preserves nothing."
+     },
+     "index-key": {
+      "rank": 0,
+      "note": "Nothing beyond position."
+     }
+    }
+   }
+  ],
+  "test": "test/keys_identity_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "Key (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/foundation/Key-class.html"
+   },
+   {
+    "title": "Element.updateChildren (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/Element/updateChildren.html"
+   },
+   {
+    "title": "Widget.canUpdate (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/Widget/canUpdate.html"
+   },
+   {
+    "title": "When to use keys (Flutter team, video)",
+    "url": "https://www.youtube.com/watch?v=kn0EOS-ZiIc"
+   }
+  ],
+  "limitations": [
+   "One workload of five interactions. Other sequences, such as moving a task by drag and drop, were not run.",
+   "The oracle identifies tasks by title, which is unique in this workload only."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:17:38.928Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.19,
+    0.14,
+    0.1
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab keys-identity --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/keys_identity_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 269
+   },
+   {
+    "command": "flutter test test/keys_identity_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 7168,
+    "timedOut": false
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against unkeyed",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5660
+   },
+   {
+    "name": "workload standard runs against value-key",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5771
+   },
+   {
+    "name": "workload standard runs against object-key",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5866
+   },
+   {
+    "name": "workload standard runs against unique-key",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5962
+   },
+   {
+    "name": "workload standard runs against index-key",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6044
+   },
+   {
+    "name": "[claim:position-matching-moves-state] without keys, inserting above an expanded row moves its state to the task now at its position",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6122
+   },
+   {
+    "name": "[claim:value-key-preserves-identity] a ValueKey of a stable id keeps the state with its task across insertion, reload and reordering",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6197
+   },
+   {
+    "name": "[claim:object-key-resets-on-reload] an ObjectKey treats reloaded instances as new tasks and recreates every row State",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6273
+   },
+   {
+    "name": "[claim:unique-key-recreates-state] a UniqueKey created in build recreates every row State whenever the list rebuilds",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6358
+   },
+   {
+    "name": "[claim:index-key-equals-position] a key derived from the index matches rows by position, as no key does",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6426
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "standard": {
+   "index-key": {
+    "schema": "what-if/trace@1",
+    "experiment": "keys-identity",
+    "variant": "index-key",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 5,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "initState"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "expand",
+      "label": "Expand “Write report”",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 12,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "initState"
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "reverse",
+      "label": "Reverse the order",
+      "events": [
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Call Sam",
+        "Write report",
+        "Details: Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "remove-first",
+      "label": "Remove the first task",
+      "events": [
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 25,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 28,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Write report",
+        "Buy milk",
+        "Details: Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 29,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "dispose"
+       },
+       {
+        "seq": 30,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "dispose"
+       },
+       {
+        "seq": 31,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "object-key": {
+    "schema": "what-if/trace@1",
+    "experiment": "keys-identity",
+    "variant": "object-key",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 5,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "initState"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "expand",
+      "label": "Expand “Write report”",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 9,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "initState"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 5
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 15,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 6,
+        "event": "initState"
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 6,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 6
+       },
+       {
+        "seq": 17,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 7,
+        "event": "initState"
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 7,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 7
+       },
+       {
+        "seq": 19,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 8,
+        "event": "initState"
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 8,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 8
+       },
+       {
+        "seq": 21,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 9,
+        "event": "initState"
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 9,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 9
+       },
+       {
+        "seq": 23,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "dispose"
+       },
+       {
+        "seq": 24,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "dispose"
+       },
+       {
+        "seq": 25,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "dispose"
+       },
+       {
+        "seq": 26,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "reverse",
+      "label": "Reverse the order",
+      "events": [
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 28,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 9,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 9
+       },
+       {
+        "seq": 29,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 8,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 8
+       },
+       {
+        "seq": 30,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 7,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 7
+       },
+       {
+        "seq": 31,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 6,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Call Sam",
+        "Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "remove-first",
+      "label": "Remove the first task",
+      "events": [
+       {
+        "seq": 32,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 33,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 8,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 8
+       },
+       {
+        "seq": 34,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 7,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 7
+       },
+       {
+        "seq": 35,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 6,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 6
+       },
+       {
+        "seq": 36,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 9,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 37,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 8,
+        "event": "dispose"
+       },
+       {
+        "seq": 38,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 7,
+        "event": "dispose"
+       },
+       {
+        "seq": 39,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 6,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "unique-key": {
+    "schema": "what-if/trace@1",
+    "experiment": "keys-identity",
+    "variant": "unique-key",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 5,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "initState"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "expand",
+      "label": "Expand “Write report”",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 9,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "initState"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 5
+       },
+       {
+        "seq": 11,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 6,
+        "event": "initState"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 6
+       },
+       {
+        "seq": 13,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 7,
+        "event": "initState"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 7,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 7
+       },
+       {
+        "seq": 15,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 8,
+        "event": "initState"
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 8,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 8
+       },
+       {
+        "seq": 17,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "dispose"
+       },
+       {
+        "seq": 18,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "dispose"
+       },
+       {
+        "seq": 19,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "events": [
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 21,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 9,
+        "event": "initState"
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 9,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 9
+       },
+       {
+        "seq": 23,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 10,
+        "event": "initState"
+       },
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 10,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 10
+       },
+       {
+        "seq": 25,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 11,
+        "event": "initState"
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 11,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 11
+       },
+       {
+        "seq": 27,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 12,
+        "event": "initState"
+       },
+       {
+        "seq": 28,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 12,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 12
+       },
+       {
+        "seq": 29,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "dispose"
+       },
+       {
+        "seq": 30,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 6,
+        "event": "dispose"
+       },
+       {
+        "seq": 31,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 7,
+        "event": "dispose"
+       },
+       {
+        "seq": 32,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 8,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "reverse",
+      "label": "Reverse the order",
+      "events": [
+       {
+        "seq": 33,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 34,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 13,
+        "event": "initState"
+       },
+       {
+        "seq": 35,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 13,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 13
+       },
+       {
+        "seq": 36,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 14,
+        "event": "initState"
+       },
+       {
+        "seq": 37,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 14,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 14
+       },
+       {
+        "seq": 38,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 15,
+        "event": "initState"
+       },
+       {
+        "seq": 39,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 15,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 15
+       },
+       {
+        "seq": 40,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 16,
+        "event": "initState"
+       },
+       {
+        "seq": 41,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 16,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 16
+       },
+       {
+        "seq": 42,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 9,
+        "event": "dispose"
+       },
+       {
+        "seq": 43,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 12,
+        "event": "dispose"
+       },
+       {
+        "seq": 44,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 10,
+        "event": "dispose"
+       },
+       {
+        "seq": 45,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 11,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Call Sam",
+        "Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "remove-first",
+      "label": "Remove the first task",
+      "events": [
+       {
+        "seq": 46,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 47,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 17,
+        "event": "initState"
+       },
+       {
+        "seq": 48,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 17,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 17
+       },
+       {
+        "seq": 49,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 18,
+        "event": "initState"
+       },
+       {
+        "seq": 50,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 18,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 18
+       },
+       {
+        "seq": 51,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 19,
+        "event": "initState"
+       },
+       {
+        "seq": 52,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 19,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 19
+       },
+       {
+        "seq": 53,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 14,
+        "event": "dispose"
+       },
+       {
+        "seq": 54,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 13,
+        "event": "dispose"
+       },
+       {
+        "seq": 55,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 16,
+        "event": "dispose"
+       },
+       {
+        "seq": 56,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 15,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 57,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 17,
+        "event": "dispose"
+       },
+       {
+        "seq": 58,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 18,
+        "event": "dispose"
+       },
+       {
+        "seq": 59,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 19,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "unkeyed": {
+    "schema": "what-if/trace@1",
+    "experiment": "keys-identity",
+    "variant": "unkeyed",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 5,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "initState"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "expand",
+      "label": "Expand “Write report”",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 12,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "initState"
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "reverse",
+      "label": "Reverse the order",
+      "events": [
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Call Sam",
+        "Write report",
+        "Details: Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "remove-first",
+      "label": "Remove the first task",
+      "events": [
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 25,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 28,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Write report",
+        "Buy milk",
+        "Details: Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Buy milk"
+       ],
+       "expansionFollowsTask": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 29,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "dispose"
+       },
+       {
+        "seq": 30,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "dispose"
+       },
+       {
+        "seq": 31,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "value-key": {
+    "schema": "what-if/trace@1",
+    "experiment": "keys-identity",
+    "variant": "value-key",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "initState"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 2
+       },
+       {
+        "seq": 3,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "initState"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 3
+       },
+       {
+        "seq": 5,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "initState"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "expanded": [],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "expand",
+      "label": "Expand “Write report”",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 3
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-top",
+      "label": "Add a task to the top",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 9,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "initState"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 5
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "refresh",
+      "label": "Refresh with reloaded tasks",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "reverse",
+      "label": "Reverse the order",
+      "events": [
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 4,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 4
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 16,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Call Sam",
+        "Write report",
+        "Details: Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "remove-first",
+      "label": "Remove the first task",
+      "events": [
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskList",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 25,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 3,
+        "widget": 17,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 3
+       },
+       {
+        "seq": 26,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 2,
+        "widget": 18,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 2
+       },
+       {
+        "seq": 27,
+        "type": "build",
+        "tUs": 0,
+        "label": "TaskRow",
+        "element": 5,
+        "widget": 19,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "state": 5
+       },
+       {
+        "seq": 28,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 4,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Write report",
+        "Details: Write report",
+        "Buy milk",
+        "Plan trip"
+       ],
+       "expanded": [
+        "Write report"
+       ],
+       "expansionFollowsTask": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [
+       {
+        "seq": 29,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 3,
+        "event": "dispose"
+       },
+       {
+        "seq": 30,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 2,
+        "event": "dispose"
+       },
+       {
+        "seq": 31,
+        "type": "lifecycle",
+        "tUs": 0,
+        "label": "TaskRow",
+        "state": 5,
+        "event": "dispose"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {},
+ "sources": [
+  {
+   "path": "lib/keys_identity/unkeyed.dart",
+   "sha256": "028ee53b3b024d36b4c1a525cd6b333ef89b4e16831a39ade4339250604a66b3",
+   "content": "import 'package:flutter/widgets.dart';\n\nimport 'shared.dart';\n\n/// No key: elements are matched by position and type.\nKey? rowKey(Task task, int index) => null;\n\nWidget app() => const TaskList(rowKey: rowKey);\n"
+  },
+  {
+   "path": "lib/keys_identity/value_key.dart",
+   "sha256": "bed7acf91caebf876ae57710715be993d4cfdad303ed7eef75db35b3765bd1cf",
+   "content": "import 'package:flutter/widgets.dart';\n\nimport 'shared.dart';\n\n/// ValueKey of the task id.\nKey? rowKey(Task task, int index) => ValueKey<int>(task.id);\n\nWidget app() => const TaskList(rowKey: rowKey);\n"
+  },
+  {
+   "path": "lib/keys_identity/object_key.dart",
+   "sha256": "e1ac1119144c83610a5327d49f8bf3b2c77e2a3477ce345af50b7f3504e84dc6",
+   "content": "import 'package:flutter/widgets.dart';\n\nimport 'shared.dart';\n\n/// ObjectKey of the task instance.\nKey? rowKey(Task task, int index) => ObjectKey(task);\n\nWidget app() => const TaskList(rowKey: rowKey);\n"
+  },
+  {
+   "path": "lib/keys_identity/unique_key.dart",
+   "sha256": "fcd87b95a1a5213b05de2d888ed05ba15219920c78c7d452575a0380abc41d35",
+   "content": "import 'package:flutter/widgets.dart';\n\nimport 'shared.dart';\n\n/// A new UniqueKey on every build.\nKey? rowKey(Task task, int index) => UniqueKey();\n\nWidget app() => const TaskList(rowKey: rowKey);\n"
+  },
+  {
+   "path": "lib/keys_identity/index_key.dart",
+   "sha256": "0bc21780ce7c0f8a05bfeaad5bacd19c6255354f1bd615b1ae6ef35ddea6ee7c",
+   "content": "import 'package:flutter/widgets.dart';\n\nimport 'shared.dart';\n\n/// ValueKey of the row index.\nKey? rowKey(Task task, int index) => ValueKey<int>(index);\n\nWidget app() => const TaskList(rowKey: rowKey);\n"
+  },
+  {
+   "path": "lib/keys_identity/shared.dart",
+   "sha256": "d387dbd25c462a944ecdb9b9c8f0cc83d2174a26eea67d2578d9789b42a3a448",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// A task as loaded from storage. Refreshing creates new instances with the\n/// same ids and titles.\nclass Task {\n  Task(this.id, this.title);\n\n  final int id;\n  final String title;\n}\n\nList<Task> initialTasks() =>\n    [Task(1, 'Buy milk'), Task(2, 'Write report'), Task(3, 'Call Sam')];\n\n/// Builds the key each variant gives a row.\ntypedef RowKey = Key? Function(Task task, int index);\n\n/// A row with local, user-controlled state: whether its details are expanded.\nclass TaskRow extends StatefulWidget {\n  const TaskRow({required this.task, super.key});\n\n  final Task task;\n\n  @override\n  State<TaskRow> createState() => _TaskRowState();\n}\n\nclass _TaskRowState extends State<TaskRow> {\n  bool expanded = false;\n\n  @override\n  void initState() {\n    super.initState();\n    WhatIf.lifecycle(this, 'initState');\n  }\n\n  @override\n  void dispose() {\n    WhatIf.lifecycle(this, 'dispose');\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'TaskRow');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        TextButton(\n          onPressed: () => setState(() => expanded = !expanded),\n          child: Text(widget.task.title),\n        ),\n        if (expanded) Text('Details: ${widget.task.title}'),\n      ],\n    );\n  }\n}\n\nclass TaskList extends StatefulWidget {\n  const TaskList({required this.rowKey, super.key});\n\n  final RowKey rowKey;\n\n  @override\n  State<TaskList> createState() => _TaskListState();\n}\n\nclass _TaskListState extends State<TaskList> {\n  List<Task> tasks = initialTasks();\n  int nextId = 4;\n\n  void addToTop() => setState(() => tasks = [Task(nextId++, 'Plan trip'), ...tasks]);\n\n  void refresh() => setState(() => tasks = [for (final t in tasks) Task(t.id, t.title)]);\n\n  void reverse() => setState(() => tasks = tasks.reversed.toList());\n\n  void removeFirst() => setState(() => tasks = tasks.sublist(1));\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'TaskList');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        Wrap(\n          children: [\n            TextButton(key: const ValueKey('add-top'), onPressed: addToTop, child: const Text('Add to top')),\n            TextButton(key: const ValueKey('refresh'), onPressed: refresh, child: const Text('Refresh')),\n            TextButton(key: const ValueKey('reverse'), onPressed: reverse, child: const Text('Reverse')),\n            TextButton(key: const ValueKey('remove-first'), onPressed: removeFirst, child: const Text('Remove first')),\n          ],\n        ),\n        for (final (index, task) in tasks.indexed)\n          TaskRow(key: widget.rowKey(task, index), task: task),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/keys_identity/variants.dart",
+   "sha256": "82a3c93cf4fbfd41f0cb85821e432b442ae93d904c3de9d1c7cb02934b36b49b",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'index_key.dart' as index_key;\nimport 'object_key.dart' as object_key;\nimport 'unique_key.dart' as unique_key;\nimport 'unkeyed.dart' as unkeyed;\nimport 'value_key.dart' as value_key;\n\nconst String experimentId = 'keys-identity';\n\nfinal Map<String, Widget Function()> variants = {\n  'unkeyed': unkeyed.app,\n  'value-key': value_key.app,\n  'object-key': object_key.app,\n  'unique-key': unique_key.app,\n  'index-key': index_key.app,\n};\n\nWidget host(Widget screen) =>\n    MaterialApp(home: Scaffold(body: SingleChildScrollView(child: screen)));\n"
+  },
+  {
+   "path": "test/keys_identity_test.dart",
+   "sha256": "d4600cad4f0486b572e7744c326cc22055ac63f1a06a15dab330e9e050722c88",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/keys_identity/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// Remembers what the previous step displayed so each structural change can be\n/// checked on its own: it may remove tasks, but it must not change which of\n/// the remaining tasks are expanded.\nclass ExpansionOracle {\n  Set<String> previouslyExpanded = {};\n  bool userToggled = false;\n}\n\nFuture<void> tap(WidgetTester tester, Finder finder) async {\n  await tester.tap(finder);\n  await tester.pump();\n}\n\nList<Interaction> standardWorkload(ExpansionOracle oracle) {\n  Interaction structural(String id, String label) =>\n      Interaction(id, label, (t) => tap(t, find.byKey(ValueKey<String>(id))));\n  return [\n    Interaction('expand', 'Expand “Write report”', (t) async {\n      oracle.userToggled = true;\n      await tap(t, find.text('Write report'));\n    }),\n    structural('add-top', 'Add a task to the top'),\n    structural('refresh', 'Refresh with reloaded tasks'),\n    structural('reverse', 'Reverse the order'),\n    structural('remove-first', 'Remove the first task'),\n  ];\n}\n\nMap<String, Object?> observe(ExpansionOracle oracle) {\n  final visible = visibleText();\n  final details = visible\n      .map(RegExp(r'^Details: (.*)$').firstMatch)\n      .whereType<RegExpMatch>()\n      .map((m) => m.group(1)!)\n      .toList();\n  final titles = visible.toSet();\n  final expected = oracle.previouslyExpanded.where(titles.contains).toSet();\n  final toggled = oracle.userToggled;\n  oracle\n    ..userToggled = false\n    ..previouslyExpanded = details.toSet();\n  return {\n    'visible': visible,\n    'expanded': details,\n    'expansionFollowsTask': toggled ? null : (details.toSet().containsAll(expected) && expected.containsAll(details)),\n  };\n}\n\nFuture<Map<String, Object?>> run(WidgetTester tester, String variant) async {\n  final oracle = ExpansionOracle();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: 'standard',\n    app: host(variants[variant]!()),\n    interactions: standardWorkload(oracle),\n    observe: (_) => observe(oracle),\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nList<Map<String, Object?>> steps(Map<String, Object?> trace) =>\n    (trace['steps']! as List<Object?>).cast<Map<String, Object?>>();\n\nObject? observed(Map<String, Object?> trace, int step, String key) =>\n    (steps(trace)[step]['observations']! as Map<String, Object?>)[key];\n\nint created(Map<String, Object?> trace, int step) => (steps(trace)[step]['events']! as List<Object?>)\n    .cast<Map<String, Object?>>()\n    .where((e) => e['type'] == 'lifecycle' && e['event'] == 'initState')\n    .length;\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      final trace = await run(tester, variant);\n      expect(steps(trace), hasLength(7));\n    });\n  }\n\n  testWidgets('[claim:position-matching-moves-state] without keys, inserting '\n      'above an expanded row moves its state to the task now at its position',\n      (tester) async {\n    final trace = await run(tester, 'unkeyed');\n    expect(observed(trace, 1, 'expanded'), ['Write report']);\n    expect(observed(trace, 2, 'expanded'), ['Buy milk']);\n  });\n\n  testWidgets('[claim:value-key-preserves-identity] a ValueKey of a stable id '\n      'keeps the state with its task across insertion, reload and reordering',\n      (tester) async {\n    final trace = await run(tester, 'value-key');\n    for (var step = 2; step <= 5; step++) {\n      expect(observed(trace, step, 'expanded'), ['Write report'], reason: 'step $step');\n    }\n    expect(created(trace, 3), 0);\n  });\n\n  testWidgets('[claim:object-key-resets-on-reload] an ObjectKey treats '\n      'reloaded instances as new tasks and recreates every row State',\n      (tester) async {\n    final trace = await run(tester, 'object-key');\n    expect(observed(trace, 2, 'expanded'), ['Write report']);\n    expect(created(trace, 3), 4);\n    expect(observed(trace, 3, 'expanded'), isEmpty);\n  });\n\n  testWidgets('[claim:unique-key-recreates-state] a UniqueKey created in build '\n      'recreates every row State whenever the list rebuilds', (tester) async {\n    final trace = await run(tester, 'unique-key');\n    expect(created(trace, 2), 4);\n    expect(observed(trace, 2, 'expanded'), isEmpty);\n  });\n\n  testWidgets('[claim:index-key-equals-position] a key derived from the index '\n      'matches rows by position, as no key does', (tester) async {\n    final trace = await run(tester, 'index-key');\n    expect(observed(trace, 2, 'expanded'), ['Buy milk']);\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "expansion-follows-structure",
+      "results": {
+       "unkeyed": {
+        "status": "failed",
+        "detail": "Violated at 3 of 3 applicable steps; first at step 2.",
+        "compared": 3,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 4,
+          "stepId": "reverse",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 5,
+          "stepId": "remove-first",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "value-key": {
+        "status": "passed",
+        "detail": "Held at all 3 steps where it applied.",
+        "compared": 3
+       },
+       "object-key": {
+        "status": "passed",
+        "detail": "Held at all 3 steps where it applied.",
+        "compared": 3
+       },
+       "unique-key": {
+        "status": "failed",
+        "detail": "Violated at 1 of 3 applicable steps; first at step 2.",
+        "compared": 3,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "index-key": {
+        "status": "failed",
+        "detail": "Violated at 3 of 3 applicable steps; first at step 2.",
+        "compared": 3,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 4,
+          "stepId": "reverse",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 5,
+          "stepId": "remove-first",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "expansion-survives-reload",
+      "results": {
+       "unkeyed": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       },
+       "value-key": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       },
+       "object-key": {
+        "status": "failed",
+        "detail": "Violated at 1 of 1 applicable steps; first at step 3.",
+        "compared": 1,
+        "mismatches": [
+         {
+          "step": 3,
+          "stepId": "refresh",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "unique-key": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       },
+       "index-key": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "unkeyed": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "value-key": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 3 of 6 compared steps; first at step 2.",
+        "compared": 6,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Details: Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 3,
+          "stepId": "refresh",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Details: Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 5,
+          "stepId": "remove-first",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Buy milk",
+           "Details: Buy milk",
+           "Plan trip"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Details: Write report",
+           "Buy milk",
+           "Plan trip"
+          ]
+         }
+        ],
+        "intended": true
+       },
+       "object-key": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 4 of 6 compared steps; first at step 2.",
+        "compared": 6,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Details: Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 3,
+          "stepId": "refresh",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 4,
+          "stepId": "reverse",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Call Sam",
+           "Write report",
+           "Details: Write report",
+           "Buy milk",
+           "Plan trip"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Call Sam",
+           "Write report",
+           "Buy milk",
+           "Plan trip"
+          ]
+         },
+         {
+          "step": 5,
+          "stepId": "remove-first",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Buy milk",
+           "Details: Buy milk",
+           "Plan trip"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Buy milk",
+           "Plan trip"
+          ]
+         }
+        ],
+        "intended": true
+       },
+       "unique-key": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 4 of 6 compared steps; first at step 2.",
+        "compared": 6,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add-top",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 3,
+          "stepId": "refresh",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Details: Buy milk",
+           "Write report",
+           "Call Sam"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Plan trip",
+           "Buy milk",
+           "Write report",
+           "Call Sam"
+          ]
+         },
+         {
+          "step": 4,
+          "stepId": "reverse",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Call Sam",
+           "Write report",
+           "Details: Write report",
+           "Buy milk",
+           "Plan trip"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Call Sam",
+           "Write report",
+           "Buy milk",
+           "Plan trip"
+          ]
+         },
+         {
+          "step": 5,
+          "stepId": "remove-first",
+          "expected": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Buy milk",
+           "Details: Buy milk",
+           "Plan trip"
+          ],
+          "actual": [
+           "Add to top",
+           "Refresh",
+           "Reverse",
+           "Remove first",
+           "Write report",
+           "Buy milk",
+           "Plan trip"
+          ]
+         }
+        ]
+       },
+       "index-key": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "unkeyed": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "value-key": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "object-key": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "unique-key": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "index-key": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       }
+      }
+     },
+     {
+      "id": "states-disposed",
+      "results": {
+       "unkeyed": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "value-key": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "object-key": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "unique-key": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       },
+       "index-key": {
+        "status": "passed",
+        "detail": "Every instrumented State that was initialised was disposed."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "row-states-created": {
+      "index-key": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      },
+      "object-key": {
+       "value": 5,
+       "perStep": [
+        0,
+        0,
+        1,
+        4,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 5
+       },
+       "byCause": {}
+      },
+      "unique-key": {
+       "value": 15,
+       "perStep": [
+        0,
+        0,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 15
+       },
+       "byCause": {}
+      },
+      "unkeyed": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      },
+      "value-key": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      }
+     },
+     "row-states-disposed": {
+      "index-key": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      },
+      "object-key": {
+       "value": 5,
+       "perStep": [
+        0,
+        0,
+        0,
+        4,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 5
+       },
+       "byCause": {}
+      },
+      "unique-key": {
+       "value": 15,
+       "perStep": [
+        0,
+        0,
+        3,
+        4,
+        4,
+        4,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 15
+       },
+       "byCause": {}
+      },
+      "unkeyed": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      },
+      "value-key": {
+       "value": 1,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 1
+       },
+       "byCause": {}
+      }
+     },
+     "row-builds": {
+      "index-key": {
+       "value": 19,
+       "perStep": [
+        3,
+        1,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 19
+       },
+       "byCause": {
+        "initial": 4,
+        "scheduled": 1,
+        "parent": 14
+       }
+      },
+      "object-key": {
+       "value": 19,
+       "perStep": [
+        3,
+        1,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 19
+       },
+       "byCause": {
+        "initial": 8,
+        "scheduled": 1,
+        "parent": 10
+       }
+      },
+      "unique-key": {
+       "value": 19,
+       "perStep": [
+        3,
+        1,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 19
+       },
+       "byCause": {
+        "initial": 18,
+        "scheduled": 1
+       }
+      },
+      "unkeyed": {
+       "value": 19,
+       "perStep": [
+        3,
+        1,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 19
+       },
+       "byCause": {
+        "initial": 4,
+        "scheduled": 1,
+        "parent": 14
+       }
+      },
+      "value-key": {
+       "value": 19,
+       "perStep": [
+        3,
+        1,
+        4,
+        4,
+        4,
+        3,
+        0
+       ],
+       "byLabel": {
+        "TaskRow": 19
+       },
+       "byCause": {
+        "initial": 4,
+        "scheduled": 1,
+        "parent": 14
+       }
+      }
+     }
+    },
+    "divergence": {
+     "value-key": {
+      "observable": {
+       "step": 2,
+       "stepId": "add-top",
+       "key": "visible",
+       "expected": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "actual": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ]
+      },
+      "internal": null,
+      "alignment": "complete"
+     },
+     "object-key": {
+      "observable": {
+       "step": 2,
+       "stepId": "add-top",
+       "key": "visible",
+       "expected": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "actual": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Details: Write report",
+        "Call Sam"
+       ]
+      },
+      "internal": {
+       "step": 3,
+       "stepId": "refresh",
+       "removed": [
+        "TaskRow · parent",
+        "TaskRow · parent",
+        "TaskRow · parent",
+        "TaskRow · parent"
+       ],
+       "added": [
+        "TaskRow · initial",
+        "TaskRow · initial",
+        "TaskRow · initial",
+        "TaskRow · initial"
+       ]
+      },
+      "alignment": "complete"
+     },
+     "unique-key": {
+      "observable": {
+       "step": 2,
+       "stepId": "add-top",
+       "key": "visible",
+       "expected": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Details: Buy milk",
+        "Write report",
+        "Call Sam"
+       ],
+       "actual": [
+        "Add to top",
+        "Refresh",
+        "Reverse",
+        "Remove first",
+        "Plan trip",
+        "Buy milk",
+        "Write report",
+        "Call Sam"
+       ]
+      },
+      "internal": {
+       "step": 2,
+       "stepId": "add-top",
+       "removed": [
+        "TaskRow · parent",
+        "TaskRow · parent",
+        "TaskRow · parent"
+       ],
+       "added": [
+        "TaskRow · initial",
+        "TaskRow · initial",
+        "TaskRow · initial"
+       ]
+      },
+      "alignment": "complete"
+     },
+     "index-key": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "index-key",
+     "object-key",
+     "unique-key",
+     "unkeyed",
+     "value-key"
+    ]
+   }
+  },
+  "claims": {
+   "position-matching-moves-state": {
+    "status": "passed",
+    "test": "[claim:position-matching-moves-state] without keys, inserting above an expanded row moves its state to the task now at its position"
+   },
+   "value-key-preserves-identity": {
+    "status": "passed",
+    "test": "[claim:value-key-preserves-identity] a ValueKey of a stable id keeps the state with its task across insertion, reload and reordering"
+   },
+   "object-key-resets-on-reload": {
+    "status": "passed",
+    "test": "[claim:object-key-resets-on-reload] an ObjectKey treats reloaded instances as new tasks and recreates every row State"
+   },
+   "unique-key-recreates-state": {
+    "status": "passed",
+    "test": "[claim:unique-key-recreates-state] a UniqueKey created in build recreates every row State whenever the list rebuilds"
+   },
+   "index-key-equals-position": {
+    "status": "passed",
+    "test": "[claim:index-key-equals-position] a key derived from the index matches rows by position, as no key does"
+   }
+  },
+  "graph": [
+   {
+    "from": "key",
+    "to": "match",
+    "label": "Unkeyed and index-keyed rows are matched by position",
+    "evidence": "test",
+    "claim": "position-matching-moves-state",
+    "variants": [
+     "unkeyed",
+     "index-key"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/Element/updateChildren.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:position-matching-moves-state] without keys, inserting above an expanded row moves its state to the task now at its position"
+   },
+   {
+    "from": "match",
+    "to": "reuse",
+    "label": "The State at a position is reused for whichever task is now there",
+    "evidence": "observed",
+    "variants": [
+     "unkeyed",
+     "index-key"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "reuse",
+    "to": "expanded",
+    "label": "Inserting above the expanded row expands the wrong task",
+    "evidence": "test",
+    "claim": "position-matching-moves-state",
+    "variants": [
+     "unkeyed"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:position-matching-moves-state] without keys, inserting above an expanded row moves its state to the task now at its position"
+   },
+   {
+    "from": "reuse",
+    "to": "expanded",
+    "label": "Index keys reproduce the positional result",
+    "evidence": "test",
+    "claim": "index-key-equals-position",
+    "variants": [
+     "index-key"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:index-key-equals-position] a key derived from the index matches rows by position, as no key does"
+   },
+   {
+    "from": "key",
+    "to": "match",
+    "label": "A stable id matches the same task across reloads and moves",
+    "evidence": "test",
+    "claim": "value-key-preserves-identity",
+    "variants": [
+     "value-key"
+    ],
+    "source": "https://api.flutter.dev/flutter/foundation/ValueKey-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:value-key-preserves-identity] a ValueKey of a stable id keeps the state with its task across insertion, reload and reordering"
+   },
+   {
+    "from": "match",
+    "to": "reuse",
+    "label": "Each task keeps its own State",
+    "evidence": "observed",
+    "variants": [
+     "value-key"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "key",
+    "to": "recreate",
+    "label": "Reloaded instances are new ObjectKeys, so every row State is recreated",
+    "evidence": "test",
+    "claim": "object-key-resets-on-reload",
+    "variants": [
+     "object-key"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/ObjectKey-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:object-key-resets-on-reload] an ObjectKey treats reloaded instances as new tasks and recreates every row State"
+   },
+   {
+    "from": "key",
+    "to": "recreate",
+    "label": "A UniqueKey never matches, so every rebuild recreates every row",
+    "evidence": "test",
+    "claim": "unique-key-recreates-state",
+    "variants": [
+     "unique-key"
+    ],
+    "source": "https://api.flutter.dev/flutter/foundation/UniqueKey-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:unique-key-recreates-state] a UniqueKey created in build recreates every row State whenever the list rebuilds"
+   },
+   {
+    "from": "recreate",
+    "to": "expanded",
+    "label": "Recreated States start collapsed",
+    "evidence": "observed",
+    "variants": [
+     "object-key",
+     "unique-key"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "recreate",
+    "to": "expanded",
+    "label": "Recreating rows also discards focus, scroll offsets and animations held in their subtrees",
+    "evidence": "inferred",
+    "variants": [
+     "object-key",
+     "unique-key"
+    ],
+    "needed": "A workload with a focused TextField or a running animation inside a row.",
+    "support": "inferred",
+    "note": "Statically inferred from the source; not executed."
+   }
+  ],
+  "outcomes": {
+   "unkeyed": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "value-key": {
+    "class": "verified-improvement",
+    "reasons": [
+     "Intended behavioural change: “Visible text matches the baseline after every interaction” differs from the baseline by design.",
+     "Fixes a baseline failure: “Expanded state stays with its task when the list is restructured” fails for the baseline and passes here.",
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Row States created after mounting is unchanged (1)."
+    ]
+   },
+   "object-key": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Intended behavioural change: “Visible text matches the baseline after every interaction” differs from the baseline by design.",
+     "Essential contract failed: “Expanded state survives reloading the same tasks”. Violated at 1 of 1 applicable steps; first at step 3.",
+     "Row States created after mounting also changed from 1 to 5. A change in the measure does not offset a broken essential contract."
+    ]
+   },
+   "unique-key": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Essential contract failed: “Visible text matches the baseline after every interaction”. Differed from the baseline at 4 of 6 compared steps; first at step 2.",
+     "Row States created after mounting also changed from 1 to 15. A change in the measure does not offset a broken essential contract."
+    ]
+   },
+   "index-key": {
+    "class": "no-meaningful-improvement",
+    "reasons": [
+     "Still fails, as the baseline does: “Expanded state stays with its task when the list is restructured”.",
+     "No essential contract that the baseline passes was broken. A finite workload cannot prove equivalence for all inputs.",
+     "Row States created after mounting is unchanged (1)."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "alternatives-viable",
+   "viable": [
+    "value-key"
+   ],
+   "text": "The original implementation fails an essential contract that ValueKey(task.id) passes without breaking any other. Weigh the listed trade-offs before adopting it."
+  }
+ }
+}
