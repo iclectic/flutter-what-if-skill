@@ -1,0 +1,165 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "provider-subscription",
+  "laboratory": 2,
+  "title": "Provider Subscription What-If",
+  "question": "What would happen if the cart badge selected only what it shows instead of watching the whole CartModel?",
+  "summary": "A cart badge calls context.watch<CartModel>() and so rebuilds when a coupon is applied or gift wrap is toggled, neither of which it displays. Four alternatives narrow the subscription in different ways; one of them looks correct but silently stops updating.",
+  "mode": "controlled-experiment",
+  "levels": {
+    "beginner": "Provider lets a widget listen to shared data. Listening to everything means the badge redraws whenever anything in the cart changes. Listening to just the number of items is quieter — but if you listen to a list that is changed in place, Provider cannot see the change and the badge goes stale.",
+    "developer": "context.select<CartModel, T> re-runs the selector on every notification and rebuilds only when the result changes. Selecting items.length filters coupon and gift-wrap notifications. Selecting the items list itself fails when the model mutates the list in place: the selector returns the same object, so the comparison always reports equality. Replacing the list on write fixes that; a Consumer narrows the rebuild to its builder and reuses its child.",
+    "internals": "select registers a dependency with an aspect closure. On notifyListeners, _InheritedProviderScopeElement.notifyDependent runs each aspect, which compares selector(newValue) with the stored result using DeepCollectionEquality, and calls didChangeDependencies only when they differ. A list mutated in place is the stored result itself, so the comparison is between an object and itself. watch registers a dependency without an aspect, so every notification marks the dependent dirty."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Replacing context.watch<CartModel>() in CartBadge with a narrower subscription will stop the badge rebuilding for coupon and gift-wrap changes while the badge keeps showing the correct item count.",
+    "intervention": "Change how CartBadge subscribes to CartModel; in one variant also change how CartModel updates its list.",
+    "expected": "Badge subtree builds during coupon and gift-wrap changes fall from 4 to 0 or near 0. The badge count equals the number of items at every step.",
+    "independent": ["The Provider subscription API used by CartBadge and, in one variant, whether the list is replaced or mutated"],
+    "dependent": ["Builds of CartBadge, the Consumer builder and BadgeIcon, split by cause", "The badge count after every interaction", "Visible text after every interaction"],
+    "controlled": ["provider 6.1.5+1, Flutter 3.50.2 and Dart 3.14.2", "The same CartScreen, CouponLine, GiftWrapLine and ItemList in every variant", "The same six-interaction workload", "One frame pumped after every interaction"],
+    "constraints": ["The badge must always show the number of items in the cart"],
+    "confounders": ["BadgeIcon is constructed without const, so it rebuilds whenever its parent builds; making it const would remove those builds without changing the subscription", "DeepCollectionEquality compares selected collections element by element on every notification, which has its own cost for large lists"],
+    "acceptance": ["Every essential contract passes", "Badge builds on unrelated changes are lower than the baseline"],
+    "falsification": ["The badge count differs from the number of items at any step", "Visible text differs from the baseline", "Badge builds on unrelated changes do not fall"],
+    "assumptions": ["The model is only changed through its methods"]
+  },
+  "baseline": "watch-all",
+  "variants": [
+    {
+      "id": "watch-all",
+      "label": "Watch the whole model",
+      "summary": "The original code. CartBadge calls context.watch<CartModel>().",
+      "files": ["lib/provider_subscription/watch_all.dart"],
+      "variables": 0
+    },
+    {
+      "id": "select-count",
+      "label": "Select the count",
+      "summary": "CartBadge selects items.length.",
+      "intervention": "context.select<CartModel, int>((cart) => cart.items.length)",
+      "hypothesis": "Filters notifications that do not change the count.",
+      "files": ["lib/provider_subscription/select_count.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the subscription API."
+    },
+    {
+      "id": "select-mutable-list",
+      "label": "Select a mutable list",
+      "summary": "CartBadge selects the items list, which CartModel mutates in place.",
+      "intervention": "context.select<CartModel, List<String>>((cart) => cart.items)",
+      "hypothesis": "Filters notifications that do not change the list.",
+      "files": ["lib/provider_subscription/select_mutable_list.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the subscription API. The model is unchanged.",
+      "limitations": ["This variant is included because it is a common, plausible-looking refactoring."]
+    },
+    {
+      "id": "select-immutable-list",
+      "label": "Select a replaced list",
+      "summary": "As the mutable-list variant, but CartModel replaces its list on every change.",
+      "intervention": "Same selector; CartModel(copyOnWrite: true) builds a new list for each add or remove.",
+      "hypothesis": "A new list instance makes the selected value change when items change.",
+      "files": ["lib/provider_subscription/select_immutable_list.dart"],
+      "variables": 2,
+      "attribution": "Two variables changed relative to the baseline: the subscription and the model's update strategy. Relative to select-mutable-list only the update strategy differs.",
+      "costs": ["Every add or remove copies the list.", "Every notification compares the selected list element by element."]
+    },
+    {
+      "id": "consumer-child",
+      "label": "Consumer with child",
+      "summary": "CartBadge builds once; a Consumer<CartModel> rebuilds only the count text and reuses BadgeIcon through its child parameter.",
+      "intervention": "Move the subscription into Consumer.builder and pass BadgeIcon as child.",
+      "hypothesis": "Narrows rebuilds to the builder without changing what the badge listens to.",
+      "files": ["lib/provider_subscription/consumer_child.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: where the subscription sits in the badge's subtree.",
+      "costs": ["The Consumer builder still runs for every notification, including those that do not change the count."]
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Six cart changes",
+      "description": "Two items, a coupon, a third item, gift wrap and a removal. Two of the six changes do not affect the item count.",
+      "interactions": [
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "apply-coupon", "label": "Apply a coupon", "milestone": "Count unchanged" },
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "gift-wrap", "label": "Turn gift wrap on", "milestone": "Count unchanged" },
+        { "id": "remove-item", "label": "Remove the last item" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "Visible text matches the baseline after every interaction", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "badge-matches-cart", "title": "The badge shows the number of items in the cart", "description": "Model-based oracle: the workload counts the items it adds and removes and compares that with the badge.", "kind": "property", "observation": "badgeMatchesCart", "expect": true, "category": "state-transition", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework or Provider errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "measures": [
+    { "id": "unrelated-badge-builds", "label": "Badge builds on unrelated changes", "description": "Builds of CartBadge, the Consumer builder and BadgeIcon while a coupon is applied and gift wrap is toggled.", "unit": "builds", "direction": "lower", "primary": true, "labels": ["CartBadge", "BadgeText", "BadgeIcon"], "steps": ["apply-coupon", "gift-wrap"] },
+    { "id": "badge-builds", "label": "All badge builds", "description": "Every build in the badge subtree across the workload, including the initial mount.", "unit": "builds", "direction": "lower", "labels": ["CartBadge", "BadgeText", "BadgeIcon"] },
+    { "id": "dependency-builds", "label": "Builds scheduled by a dependency", "description": "Badge builds whose element was marked dirty by a Provider notification rather than updated by its parent.", "unit": "builds", "direction": "none", "labels": ["CartBadge", "BadgeText", "BadgeIcon"], "causes": ["scheduled"] }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "notify", "label": "notifyListeners()", "detail": "Any cart change notifies every dependent", "layer": 0 },
+      { "id": "aspect", "label": "Dependency filter", "detail": "watch has none; select compares old and new results", "layer": 1 },
+      { "id": "dirty", "label": "Badge marked dirty", "detail": "didChangeDependencies schedules a build", "layer": 2 },
+      { "id": "children", "label": "Badge children", "detail": "Non-const children update with the parent", "layer": 3 },
+      { "id": "count", "label": "Badge count", "detail": "What the user reads", "layer": 3 },
+      { "id": "frame", "label": "Frame cost", "detail": "Layout, paint and UI-thread time", "layer": 4 }
+    ],
+    "edges": [
+      { "from": "notify", "to": "dirty", "label": "watch marks the badge dirty on every notification", "evidence": "test", "claim": "watch-rebuilds-on-any-notification", "variants": ["watch-all"], "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html" },
+      { "from": "notify", "to": "aspect", "label": "select re-runs the selector for each notification", "evidence": "documented", "variants": ["select-count", "select-mutable-list", "select-immutable-list"], "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html" },
+      { "from": "aspect", "to": "dirty", "label": "Only a changed count marks the badge dirty", "evidence": "test", "claim": "select-filters-notifications", "variants": ["select-count"] },
+      { "from": "aspect", "to": "count", "label": "An in-place mutation compares the list with itself, so the badge never updates", "evidence": "test", "claim": "mutable-selection-is-stale", "variants": ["select-mutable-list"] },
+      { "from": "aspect", "to": "dirty", "label": "A replaced list compares unequal, so the badge updates", "evidence": "test", "claim": "copy-on-write-restores-select", "variants": ["select-immutable-list"] },
+      { "from": "notify", "to": "dirty", "label": "The Consumer builder is marked dirty on every notification", "evidence": "test", "claim": "consumer-child-is-reused", "variants": ["consumer-child"] },
+      { "from": "dirty", "to": "children", "label": "A non-const BadgeIcon rebuilds with its parent unless passed as a Consumer child", "evidence": "observed", "measure": "unrelated-badge-builds" },
+      { "from": "dirty", "to": "count", "label": "The rebuilt badge shows the current count", "evidence": "observed", "variants": ["watch-all", "select-count", "select-immutable-list", "consumer-child"] },
+      { "from": "aspect", "to": "frame", "label": "Deep comparison of a selected list costs time proportional to its length", "evidence": "inferred", "variants": ["select-immutable-list"], "needed": "A benchmark of select with DeepCollectionEquality across list sizes, in profile or AOT mode." },
+      { "from": "children", "to": "frame", "label": "Fewer badge builds may reduce UI-thread time", "evidence": "hypothetical", "needed": "Profile-mode frame timings on a device. A badge is too small for this to be measurable in isolation." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness", "basis": "contracts", "contracts": ["visible-output", "badge-matches-cart", "no-framework-errors"] },
+    { "id": "rebuild-scope", "label": "Badge builds on unrelated changes", "basis": "measure", "measure": "unrelated-badge-builds" },
+    {
+      "id": "fragility", "label": "Fragility under future changes", "basis": "assessment",
+      "assessments": {
+        "watch-all": { "rank": 0, "note": "Always up to date, whatever the model does." },
+        "select-count": { "rank": 1, "note": "Correct while the badge shows only the count." },
+        "select-mutable-list": { "rank": 4, "note": "Already broken; nothing warns about it." },
+        "select-immutable-list": { "rank": 2, "note": "Correct only while every writer replaces the list." },
+        "consumer-child": { "rank": 0, "note": "Same subscription as the baseline." }
+      }
+    },
+    {
+      "id": "complexity", "label": "Implementation complexity", "basis": "assessment",
+      "assessments": {
+        "watch-all": { "rank": 0, "note": "One watch call." },
+        "select-count": { "rank": 0, "note": "One select call." },
+        "select-mutable-list": { "rank": 0, "note": "One select call." },
+        "select-immutable-list": { "rank": 2, "note": "A select call plus copy-on-write in every model method." },
+        "consumer-child": { "rank": 1, "note": "A builder and a child parameter." }
+      }
+    }
+  ],
+  "test": "test/provider_subscription_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "provider 6.1.5+1: SelectContext.select", "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html" },
+    { "title": "provider 6.1.5+1: WatchContext.watch", "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html" },
+    { "title": "provider 6.1.5+1: Consumer", "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/Consumer-class.html" },
+    { "title": "Simple app state management (Flutter docs)", "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/simple" }
+  ],
+  "limitations": [
+    "Build counts come from a debug-mode widget test and cover instrumented widgets only.",
+    "No timing was measured. The cost of selector comparisons is inferred, not measured.",
+    "Results apply to provider 6.1.5+1; the comparison semantics of select may differ in other versions."
+  ]
+}

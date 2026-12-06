@@ -1,0 +1,3459 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "provider-subscription--2026-12-06T23-14-21-598Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "provider-subscription",
+  "laboratory": 2,
+  "title": "Provider Subscription What-If",
+  "question": "What would happen if the cart badge selected only what it shows instead of watching the whole CartModel?",
+  "summary": "A cart badge calls context.watch<CartModel>() and so rebuilds when a coupon is applied or gift wrap is toggled, neither of which it displays. Four alternatives narrow the subscription in different ways; one of them looks correct but silently stops updating.",
+  "mode": "controlled-experiment",
+  "levels": {
+   "beginner": "Provider lets a widget listen to shared data. Listening to everything means the badge redraws whenever anything in the cart changes. Listening to just the number of items is quieter — but if you listen to a list that is changed in place, Provider cannot see the change and the badge goes stale.",
+   "developer": "context.select<CartModel, T> re-runs the selector on every notification and rebuilds only when the result changes. Selecting items.length filters coupon and gift-wrap notifications. Selecting the items list itself fails when the model mutates the list in place: the selector returns the same object, so the comparison always reports equality. Replacing the list on write fixes that; a Consumer narrows the rebuild to its builder and reuses its child.",
+   "internals": "select registers a dependency with an aspect closure. On notifyListeners, _InheritedProviderScopeElement.notifyDependent runs each aspect, which compares selector(newValue) with the stored result using DeepCollectionEquality, and calls didChangeDependencies only when they differ. A list mutated in place is the stored result itself, so the comparison is between an object and itself. watch registers a dependency without an aspect, so every notification marks the dependent dirty."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Replacing context.watch<CartModel>() in CartBadge with a narrower subscription will stop the badge rebuilding for coupon and gift-wrap changes while the badge keeps showing the correct item count.",
+   "intervention": "Change how CartBadge subscribes to CartModel; in one variant also change how CartModel updates its list.",
+   "expected": "Badge subtree builds during coupon and gift-wrap changes fall from 4 to 0 or near 0. The badge count equals the number of items at every step.",
+   "independent": [
+    "The Provider subscription API used by CartBadge and, in one variant, whether the list is replaced or mutated"
+   ],
+   "dependent": [
+    "Builds of CartBadge, the Consumer builder and BadgeIcon, split by cause",
+    "The badge count after every interaction",
+    "Visible text after every interaction"
+   ],
+   "controlled": [
+    "provider 6.1.5+1, Flutter 3.50.2 and Dart 3.14.2",
+    "The same CartScreen, CouponLine, GiftWrapLine and ItemList in every variant",
+    "The same six-interaction workload",
+    "One frame pumped after every interaction"
+   ],
+   "constraints": [
+    "The badge must always show the number of items in the cart"
+   ],
+   "confounders": [
+    "BadgeIcon is constructed without const, so it rebuilds whenever its parent builds; making it const would remove those builds without changing the subscription",
+    "DeepCollectionEquality compares selected collections element by element on every notification, which has its own cost for large lists"
+   ],
+   "acceptance": [
+    "Every essential contract passes",
+    "Badge builds on unrelated changes are lower than the baseline"
+   ],
+   "falsification": [
+    "The badge count differs from the number of items at any step",
+    "Visible text differs from the baseline",
+    "Badge builds on unrelated changes do not fall"
+   ],
+   "assumptions": [
+    "The model is only changed through its methods"
+   ]
+  },
+  "baseline": "watch-all",
+  "variants": [
+   {
+    "id": "watch-all",
+    "label": "Watch the whole model",
+    "summary": "The original code. CartBadge calls context.watch<CartModel>().",
+    "files": [
+     "lib/provider_subscription/watch_all.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "select-count",
+    "label": "Select the count",
+    "summary": "CartBadge selects items.length.",
+    "intervention": "context.select<CartModel, int>((cart) => cart.items.length)",
+    "hypothesis": "Filters notifications that do not change the count.",
+    "files": [
+     "lib/provider_subscription/select_count.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the subscription API."
+   },
+   {
+    "id": "select-mutable-list",
+    "label": "Select a mutable list",
+    "summary": "CartBadge selects the items list, which CartModel mutates in place.",
+    "intervention": "context.select<CartModel, List<String>>((cart) => cart.items)",
+    "hypothesis": "Filters notifications that do not change the list.",
+    "files": [
+     "lib/provider_subscription/select_mutable_list.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the subscription API. The model is unchanged.",
+    "limitations": [
+     "This variant is included because it is a common, plausible-looking refactoring."
+    ]
+   },
+   {
+    "id": "select-immutable-list",
+    "label": "Select a replaced list",
+    "summary": "As the mutable-list variant, but CartModel replaces its list on every change.",
+    "intervention": "Same selector; CartModel(copyOnWrite: true) builds a new list for each add or remove.",
+    "hypothesis": "A new list instance makes the selected value change when items change.",
+    "files": [
+     "lib/provider_subscription/select_immutable_list.dart"
+    ],
+    "variables": 2,
+    "attribution": "Two variables changed relative to the baseline: the subscription and the model's update strategy. Relative to select-mutable-list only the update strategy differs.",
+    "costs": [
+     "Every add or remove copies the list.",
+     "Every notification compares the selected list element by element."
+    ]
+   },
+   {
+    "id": "consumer-child",
+    "label": "Consumer with child",
+    "summary": "CartBadge builds once; a Consumer<CartModel> rebuilds only the count text and reuses BadgeIcon through its child parameter.",
+    "intervention": "Move the subscription into Consumer.builder and pass BadgeIcon as child.",
+    "hypothesis": "Narrows rebuilds to the builder without changing what the badge listens to.",
+    "files": [
+     "lib/provider_subscription/consumer_child.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: where the subscription sits in the badge's subtree.",
+    "costs": [
+     "The Consumer builder still runs for every notification, including those that do not change the count."
+    ]
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Six cart changes",
+    "description": "Two items, a coupon, a third item, gift wrap and a removal. Two of the six changes do not affect the item count.",
+    "interactions": [
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "milestone": "Count unchanged"
+     },
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "milestone": "Count unchanged"
+     },
+     {
+      "id": "remove-item",
+      "label": "Remove the last item"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "visible-output",
+    "title": "Visible text matches the baseline after every interaction",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "badge-matches-cart",
+    "title": "The badge shows the number of items in the cart",
+    "description": "Model-based oracle: the workload counts the items it adds and removes and compares that with the badge.",
+    "kind": "property",
+    "observation": "badgeMatchesCart",
+    "expect": true,
+    "category": "state-transition",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework or Provider errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   }
+  ],
+  "measures": [
+   {
+    "id": "unrelated-badge-builds",
+    "label": "Badge builds on unrelated changes",
+    "description": "Builds of CartBadge, the Consumer builder and BadgeIcon while a coupon is applied and gift wrap is toggled.",
+    "unit": "builds",
+    "direction": "lower",
+    "primary": true,
+    "labels": [
+     "CartBadge",
+     "BadgeText",
+     "BadgeIcon"
+    ],
+    "steps": [
+     "apply-coupon",
+     "gift-wrap"
+    ]
+   },
+   {
+    "id": "badge-builds",
+    "label": "All badge builds",
+    "description": "Every build in the badge subtree across the workload, including the initial mount.",
+    "unit": "builds",
+    "direction": "lower",
+    "labels": [
+     "CartBadge",
+     "BadgeText",
+     "BadgeIcon"
+    ]
+   },
+   {
+    "id": "dependency-builds",
+    "label": "Builds scheduled by a dependency",
+    "description": "Badge builds whose element was marked dirty by a Provider notification rather than updated by its parent.",
+    "unit": "builds",
+    "direction": "none",
+    "labels": [
+     "CartBadge",
+     "BadgeText",
+     "BadgeIcon"
+    ],
+    "causes": [
+     "scheduled"
+    ]
+   }
+  ],
+  "graph": {
+   "nodes": [
+    {
+     "id": "notify",
+     "label": "notifyListeners()",
+     "detail": "Any cart change notifies every dependent",
+     "layer": 0
+    },
+    {
+     "id": "aspect",
+     "label": "Dependency filter",
+     "detail": "watch has none; select compares old and new results",
+     "layer": 1
+    },
+    {
+     "id": "dirty",
+     "label": "Badge marked dirty",
+     "detail": "didChangeDependencies schedules a build",
+     "layer": 2
+    },
+    {
+     "id": "children",
+     "label": "Badge children",
+     "detail": "Non-const children update with the parent",
+     "layer": 3
+    },
+    {
+     "id": "count",
+     "label": "Badge count",
+     "detail": "What the user reads",
+     "layer": 3
+    },
+    {
+     "id": "frame",
+     "label": "Frame cost",
+     "detail": "Layout, paint and UI-thread time",
+     "layer": 4
+    }
+   ],
+   "edges": [
+    {
+     "from": "notify",
+     "to": "dirty",
+     "label": "watch marks the badge dirty on every notification",
+     "evidence": "test",
+     "claim": "watch-rebuilds-on-any-notification",
+     "variants": [
+      "watch-all"
+     ],
+     "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html"
+    },
+    {
+     "from": "notify",
+     "to": "aspect",
+     "label": "select re-runs the selector for each notification",
+     "evidence": "documented",
+     "variants": [
+      "select-count",
+      "select-mutable-list",
+      "select-immutable-list"
+     ],
+     "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html"
+    },
+    {
+     "from": "aspect",
+     "to": "dirty",
+     "label": "Only a changed count marks the badge dirty",
+     "evidence": "test",
+     "claim": "select-filters-notifications",
+     "variants": [
+      "select-count"
+     ]
+    },
+    {
+     "from": "aspect",
+     "to": "count",
+     "label": "An in-place mutation compares the list with itself, so the badge never updates",
+     "evidence": "test",
+     "claim": "mutable-selection-is-stale",
+     "variants": [
+      "select-mutable-list"
+     ]
+    },
+    {
+     "from": "aspect",
+     "to": "dirty",
+     "label": "A replaced list compares unequal, so the badge updates",
+     "evidence": "test",
+     "claim": "copy-on-write-restores-select",
+     "variants": [
+      "select-immutable-list"
+     ]
+    },
+    {
+     "from": "notify",
+     "to": "dirty",
+     "label": "The Consumer builder is marked dirty on every notification",
+     "evidence": "test",
+     "claim": "consumer-child-is-reused",
+     "variants": [
+      "consumer-child"
+     ]
+    },
+    {
+     "from": "dirty",
+     "to": "children",
+     "label": "A non-const BadgeIcon rebuilds with its parent unless passed as a Consumer child",
+     "evidence": "observed",
+     "measure": "unrelated-badge-builds"
+    },
+    {
+     "from": "dirty",
+     "to": "count",
+     "label": "The rebuilt badge shows the current count",
+     "evidence": "observed",
+     "variants": [
+      "watch-all",
+      "select-count",
+      "select-immutable-list",
+      "consumer-child"
+     ]
+    },
+    {
+     "from": "aspect",
+     "to": "frame",
+     "label": "Deep comparison of a selected list costs time proportional to its length",
+     "evidence": "inferred",
+     "variants": [
+      "select-immutable-list"
+     ],
+     "needed": "A benchmark of select with DeepCollectionEquality across list sizes, in profile or AOT mode."
+    },
+    {
+     "from": "children",
+     "to": "frame",
+     "label": "Fewer badge builds may reduce UI-thread time",
+     "evidence": "hypothetical",
+     "needed": "Profile-mode frame timings on a device. A badge is too small for this to be measurable in isolation."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness",
+    "basis": "contracts",
+    "contracts": [
+     "visible-output",
+     "badge-matches-cart",
+     "no-framework-errors"
+    ]
+   },
+   {
+    "id": "rebuild-scope",
+    "label": "Badge builds on unrelated changes",
+    "basis": "measure",
+    "measure": "unrelated-badge-builds"
+   },
+   {
+    "id": "fragility",
+    "label": "Fragility under future changes",
+    "basis": "assessment",
+    "assessments": {
+     "watch-all": {
+      "rank": 0,
+      "note": "Always up to date, whatever the model does."
+     },
+     "select-count": {
+      "rank": 1,
+      "note": "Correct while the badge shows only the count."
+     },
+     "select-mutable-list": {
+      "rank": 4,
+      "note": "Already broken; nothing warns about it."
+     },
+     "select-immutable-list": {
+      "rank": 2,
+      "note": "Correct only while every writer replaces the list."
+     },
+     "consumer-child": {
+      "rank": 0,
+      "note": "Same subscription as the baseline."
+     }
+    }
+   },
+   {
+    "id": "complexity",
+    "label": "Implementation complexity",
+    "basis": "assessment",
+    "assessments": {
+     "watch-all": {
+      "rank": 0,
+      "note": "One watch call."
+     },
+     "select-count": {
+      "rank": 0,
+      "note": "One select call."
+     },
+     "select-mutable-list": {
+      "rank": 0,
+      "note": "One select call."
+     },
+     "select-immutable-list": {
+      "rank": 2,
+      "note": "A select call plus copy-on-write in every model method."
+     },
+     "consumer-child": {
+      "rank": 1,
+      "note": "A builder and a child parameter."
+     }
+    }
+   }
+  ],
+  "test": "test/provider_subscription_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "provider 6.1.5+1: SelectContext.select",
+    "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html"
+   },
+   {
+    "title": "provider 6.1.5+1: WatchContext.watch",
+    "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html"
+   },
+   {
+    "title": "provider 6.1.5+1: Consumer",
+    "url": "https://pub.dev/documentation/provider/6.1.5+1/provider/Consumer-class.html"
+   },
+   {
+    "title": "Simple app state management (Flutter docs)",
+    "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/simple"
+   }
+  ],
+  "limitations": [
+   "Build counts come from a debug-mode widget test and cover instrumented widgets only.",
+   "No timing was measured. The cost of selector comparisons is inferred, not measured.",
+   "Results apply to provider 6.1.5+1; the comparison semantics of select may differ in other versions."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:14:21.598Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.08,
+    0.11,
+    0.08
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab provider-subscription --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/provider_subscription_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 270
+   },
+   {
+    "command": "flutter test test/provider_subscription_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 6950,
+    "timedOut": false
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against watch-all",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5659
+   },
+   {
+    "name": "workload standard runs against select-count",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5754
+   },
+   {
+    "name": "workload standard runs against select-mutable-list",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5818
+   },
+   {
+    "name": "workload standard runs against select-immutable-list",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5880
+   },
+   {
+    "name": "workload standard runs against consumer-child",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5940
+   },
+   {
+    "name": "[claim:watch-rebuilds-on-any-notification] a widget that watches the model rebuilds for changes it does not display",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5996
+   },
+   {
+    "name": "[claim:select-filters-notifications] select rebuilds only when the selected value changes",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6051
+   },
+   {
+    "name": "[claim:mutable-selection-is-stale] selecting a list that is mutated in place never reports a change",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6104
+   },
+   {
+    "name": "[claim:copy-on-write-restores-select] replacing the list makes the selected value change",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6160
+   },
+   {
+    "name": "[claim:consumer-child-is-reused] Consumer rebuilds its builder and reuses the child it was given",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6212
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "standard": {
+   "consumer-child": {
+    "schema": "what-if/trace@1",
+    "experiment": "provider-subscription",
+    "variant": "consumer-child",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 6,
+        "widget": 6,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeText",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "select-count": {
+    "schema": "what-if/trace@1",
+    "experiment": "provider-subscription",
+    "variant": "select-count",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "select-immutable-list": {
+    "schema": "what-if/trace@1",
+    "experiment": "provider-subscription",
+    "variant": "select-immutable-list",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "select-mutable-list": {
+    "schema": "what-if/trace@1",
+    "experiment": "provider-subscription",
+    "variant": "select-mutable-list",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "watch-all": {
+    "schema": "what-if/trace@1",
+    "experiment": "provider-subscription",
+    "variant": "watch-all",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "initial"
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "CouponLine",
+        "element": 3,
+        "widget": 3,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent"
+       },
+       {
+        "seq": 21,
+        "type": "build",
+        "tUs": 0,
+        "label": "GiftWrapLine",
+        "element": 4,
+        "widget": 4,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 22,
+        "type": "build",
+        "tUs": 0,
+        "label": "ItemList",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 23,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled"
+       },
+       {
+        "seq": 24,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 2,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {},
+ "sources": [
+  {
+   "path": "lib/provider_subscription/watch_all.dart",
+   "sha256": "5dbf54b79458c8153e40dc5c01b2a1a122e9714bab0b5652dd755f395a6bf133",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Baseline: the badge watches the whole cart.\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final cart = context.watch<CartModel>();\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: ${cart.items.length}')]);\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(),\n      child: const CartScreen(badge: CartBadge()),\n    );\n"
+  },
+  {
+   "path": "lib/provider_subscription/select_count.dart",
+   "sha256": "a0a00e17f0b08003bc4ad0908bf13717cd9599ae0f0a6ca1b0eaab25610b51b8",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: the badge selects only the number of items.\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final count = context.select<CartModel, int>((cart) => cart.items.length);\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: $count')]);\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(),\n      child: const CartScreen(badge: CartBadge()),\n    );\n"
+  },
+  {
+   "path": "lib/provider_subscription/select_mutable_list.dart",
+   "sha256": "0ad64f25c24e9f92643debaa9846c2de2cd6427c3a44970d4d64f094cc9d364e",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: the badge selects the item list, which the model mutates in\n/// place.\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final items = context.select<CartModel, List<String>>((cart) => cart.items);\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: ${items.length}')]);\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(),\n      child: const CartScreen(badge: CartBadge()),\n    );\n"
+  },
+  {
+   "path": "lib/provider_subscription/select_immutable_list.dart",
+   "sha256": "5a31c421b15596e7e327df01d02e4239c72e94a2048cbf7f9e8b2b4714e2a76e",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: the badge selects the item list, and the model replaces the\n/// list on every change instead of mutating it.\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final items = context.select<CartModel, List<String>>((cart) => cart.items);\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: ${items.length}')]);\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(copyOnWrite: true),\n      child: const CartScreen(badge: CartBadge()),\n    );\n"
+  },
+  {
+   "path": "lib/provider_subscription/consumer_child.dart",
+   "sha256": "645a11c75c84aaf7cca751b6dd1b8aabcac7e76b9d84b2dd2b98b11dbc7a69fd",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: a Consumer rebuilds only the count text and reuses the icon\n/// through its child parameter.\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'CartBadge');\n    return Consumer<CartModel>(\n      builder: (context, cart, icon) {\n        WhatIf.build(context, 'BadgeText');\n        return Row(children: [icon!, Text('Cart: ${cart.items.length}')]);\n      },\n      child: BadgeIcon(),\n    );\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(),\n      child: const CartScreen(badge: CartBadge()),\n    );\n"
+  },
+  {
+   "path": "lib/provider_subscription/shared.dart",
+   "sha256": "20b0340fb5e6164b3e94d06a544ca975ad848cd156691e13deecf4f6b0fb5228",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// The shopping cart shared by every provider subscription variant.\n///\n/// With [copyOnWrite] false the item list is mutated in place, which is the\n/// original code. With it true every change replaces the list.\nclass CartModel extends ChangeNotifier {\n  CartModel({this.copyOnWrite = false});\n\n  final bool copyOnWrite;\n  List<String> items = [];\n  String? coupon;\n  bool giftWrap = false;\n\n  void add(String item) {\n    if (copyOnWrite) {\n      items = [...items, item];\n    } else {\n      items.add(item);\n    }\n    notifyListeners();\n  }\n\n  void removeLast() {\n    if (items.isEmpty) return;\n    if (copyOnWrite) {\n      items = items.sublist(0, items.length - 1);\n    } else {\n      items.removeLast();\n    }\n    notifyListeners();\n  }\n\n  void applyCoupon(String code) {\n    coupon = code;\n    notifyListeners();\n  }\n\n  void toggleGiftWrap() {\n    giftWrap = !giftWrap;\n    notifyListeners();\n  }\n}\n\n/// Stands in for a decorative widget that never reads the cart.\nclass BadgeIcon extends StatelessWidget {\n  // ignore: prefer_const_constructors_in_immutables\n  BadgeIcon({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'BadgeIcon');\n    return const Icon(Icons.shopping_bag_outlined, size: 16);\n  }\n}\n\nclass CouponLine extends StatelessWidget {\n  const CouponLine({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final coupon = context.select<CartModel, String?>((cart) => cart.coupon);\n    WhatIf.build(context, 'CouponLine');\n    return Text(coupon == null ? 'No coupon' : 'Coupon: $coupon');\n  }\n}\n\nclass GiftWrapLine extends StatelessWidget {\n  const GiftWrapLine({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final wrap = context.select<CartModel, bool>((cart) => cart.giftWrap);\n    WhatIf.build(context, 'GiftWrapLine');\n    return Text(wrap ? 'Gift wrap: on' : 'Gift wrap: off');\n  }\n}\n\nclass ItemList extends StatelessWidget {\n  const ItemList({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final cart = context.watch<CartModel>();\n    WhatIf.build(context, 'ItemList');\n    return Column(children: [for (final item in cart.items) Text('· $item')]);\n  }\n}\n\nclass CartScreen extends StatelessWidget {\n  const CartScreen({required this.badge, super.key});\n\n  final Widget badge;\n\n  @override\n  Widget build(BuildContext context) {\n    final cart = context.read<CartModel>();\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        badge,\n        const CouponLine(),\n        const GiftWrapLine(),\n        const ItemList(),\n        Wrap(\n          children: [\n            TextButton(\n              key: const ValueKey('add-item'),\n              onPressed: () => cart.add('Item ${cart.items.length + 1}'),\n              child: const Text('Add item'),\n            ),\n            TextButton(\n              key: const ValueKey('remove-item'),\n              onPressed: cart.removeLast,\n              child: const Text('Remove item'),\n            ),\n            TextButton(\n              key: const ValueKey('apply-coupon'),\n              onPressed: () => cart.applyCoupon('SPRING'),\n              child: const Text('Apply coupon'),\n            ),\n            TextButton(\n              key: const ValueKey('gift-wrap'),\n              onPressed: cart.toggleGiftWrap,\n              child: const Text('Gift wrap'),\n            ),\n          ],\n        ),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/provider_subscription/variants.dart",
+   "sha256": "cfad56ca1f453899d180c6c95670f3cad33380bf9ded87586ec634fcd26bd93e",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'consumer_child.dart' as consumer_child;\nimport 'select_count.dart' as select_count;\nimport 'select_immutable_list.dart' as select_immutable_list;\nimport 'select_mutable_list.dart' as select_mutable_list;\nimport 'watch_all.dart' as watch_all;\n\nconst String experimentId = 'provider-subscription';\n\nfinal Map<String, Widget Function()> variants = {\n  'watch-all': watch_all.app,\n  'select-count': select_count.app,\n  'select-mutable-list': select_mutable_list.app,\n  'select-immutable-list': select_immutable_list.app,\n  'consumer-child': consumer_child.app,\n};\n\nWidget host(Widget screen) => MaterialApp(home: Scaffold(body: screen));\n"
+  },
+  {
+   "path": "test/provider_subscription_test.dart",
+   "sha256": "697fa25d65592e7d1c475840cedc5affe18c632357d42495de53334bd7d47350",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/provider_subscription/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// The workload's own count of items in the cart, used as the oracle for the\n/// \"badge matches the cart\" property.\nclass CartOracle {\n  int items = 0;\n}\n\nFuture<void> tap(WidgetTester tester, String key) async {\n  await tester.tap(find.byKey(ValueKey<String>(key)));\n  await tester.pump();\n}\n\nList<Interaction> standardWorkload(CartOracle oracle) {\n  Interaction add() => Interaction('add-item', 'Add an item', (t) async {\n        oracle.items++;\n        await tap(t, 'add-item');\n      });\n  return [\n    add(),\n    add(),\n    Interaction('apply-coupon', 'Apply a coupon', (t) => tap(t, 'apply-coupon')),\n    add(),\n    Interaction('gift-wrap', 'Turn gift wrap on', (t) => tap(t, 'gift-wrap')),\n    Interaction('remove-item', 'Remove the last item', (t) async {\n      oracle.items--;\n      await tap(t, 'remove-item');\n    }),\n  ];\n}\n\nMap<String, Object?> observe(CartOracle oracle) {\n  final visible = visibleText();\n  final badge = visible\n      .map(RegExp(r'^Cart: (\\d+)$').firstMatch)\n      .whereType<RegExpMatch>()\n      .map((m) => int.parse(m.group(1)!))\n      .firstOrNull;\n  return {\n    'visible': visible,\n    'badgeCount': badge,\n    'badgeMatchesCart': badge == oracle.items,\n  };\n}\n\nFuture<Map<String, Object?>> run(WidgetTester tester, String variant) async {\n  final oracle = CartOracle();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: 'standard',\n    app: host(variants[variant]!()),\n    interactions: standardWorkload(oracle),\n    observe: (_) => observe(oracle),\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nList<Map<String, Object?>> steps(Map<String, Object?> trace) =>\n    (trace['steps']! as List<Object?>).cast<Map<String, Object?>>();\n\nList<String> badgeBuilds(Map<String, Object?> step) => [\n      for (final e in (step['events']! as List<Object?>).cast<Map<String, Object?>>())\n        if (e['type'] == 'build' &&\n            const {'CartBadge', 'BadgeText', 'BadgeIcon'}.contains(e['label']))\n          '${e['label']}:${e['cause']}',\n    ];\n\nObject? observed(Map<String, Object?> step, String key) =>\n    (step['observations']! as Map<String, Object?>)[key];\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      final trace = await run(tester, variant);\n      expect(steps(trace), hasLength(8));\n    });\n  }\n\n  testWidgets('[claim:watch-rebuilds-on-any-notification] a widget that '\n      'watches the model rebuilds for changes it does not display',\n      (tester) async {\n    final trace = await run(tester, 'watch-all');\n    expect(badgeBuilds(steps(trace)[3]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets('[claim:select-filters-notifications] select rebuilds only when '\n      'the selected value changes', (tester) async {\n    final trace = await run(tester, 'select-count');\n    expect(badgeBuilds(steps(trace)[3]), isEmpty);\n    expect(badgeBuilds(steps(trace)[1]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets('[claim:mutable-selection-is-stale] selecting a list that is '\n      'mutated in place never reports a change', (tester) async {\n    final trace = await run(tester, 'select-mutable-list');\n    expect(badgeBuilds(steps(trace)[1]), isEmpty);\n    expect(observed(steps(trace)[1], 'badgeCount'), 0);\n    expect(observed(steps(trace)[1], 'badgeMatchesCart'), isFalse);\n  });\n\n  testWidgets('[claim:copy-on-write-restores-select] replacing the list makes '\n      'the selected value change', (tester) async {\n    final trace = await run(tester, 'select-immutable-list');\n    expect(badgeBuilds(steps(trace)[1]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n    expect(badgeBuilds(steps(trace)[3]), isEmpty);\n  });\n\n  testWidgets('[claim:consumer-child-is-reused] Consumer rebuilds its builder '\n      'and reuses the child it was given', (tester) async {\n    final trace = await run(tester, 'consumer-child');\n    expect(badgeBuilds(steps(trace)[3]), ['BadgeText:scheduled']);\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "watch-all": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "select-count": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "select-mutable-list": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 6 of 7 compared steps; first at step 1.",
+        "compared": 7,
+        "mismatches": [
+         {
+          "step": 1,
+          "stepId": "add-item",
+          "expected": [
+           "Cart: 1",
+           "No coupon",
+           "Gift wrap: off",
+           "· Item 1",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "No coupon",
+           "Gift wrap: off",
+           "· Item 1",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         },
+         {
+          "step": 2,
+          "stepId": "add-item",
+          "expected": [
+           "Cart: 2",
+           "No coupon",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "No coupon",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         },
+         {
+          "step": 3,
+          "stepId": "apply-coupon",
+          "expected": [
+           "Cart: 2",
+           "Coupon: SPRING",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "Coupon: SPRING",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         },
+         {
+          "step": 4,
+          "stepId": "add-item",
+          "expected": [
+           "Cart: 3",
+           "Coupon: SPRING",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "· Item 3",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "Coupon: SPRING",
+           "Gift wrap: off",
+           "· Item 1",
+           "· Item 2",
+           "· Item 3",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         },
+         {
+          "step": 5,
+          "stepId": "gift-wrap",
+          "expected": [
+           "Cart: 3",
+           "Coupon: SPRING",
+           "Gift wrap: on",
+           "· Item 1",
+           "· Item 2",
+           "· Item 3",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "Coupon: SPRING",
+           "Gift wrap: on",
+           "· Item 1",
+           "· Item 2",
+           "· Item 3",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         },
+         {
+          "step": 6,
+          "stepId": "remove-item",
+          "expected": [
+           "Cart: 2",
+           "Coupon: SPRING",
+           "Gift wrap: on",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ],
+          "actual": [
+           "Cart: 0",
+           "Coupon: SPRING",
+           "Gift wrap: on",
+           "· Item 1",
+           "· Item 2",
+           "Add item",
+           "Remove item",
+           "Apply coupon",
+           "Gift wrap"
+          ]
+         }
+        ]
+       },
+       "select-immutable-list": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "consumer-child": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       }
+      }
+     },
+     {
+      "id": "badge-matches-cart",
+      "results": {
+       "watch-all": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "select-count": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "select-mutable-list": {
+        "status": "failed",
+        "detail": "Violated at 6 of 7 applicable steps; first at step 1.",
+        "compared": 7,
+        "mismatches": [
+         {
+          "step": 1,
+          "stepId": "add-item",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 2,
+          "stepId": "add-item",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 3,
+          "stepId": "apply-coupon",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 4,
+          "stepId": "add-item",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 5,
+          "stepId": "gift-wrap",
+          "expected": true,
+          "actual": false
+         },
+         {
+          "step": 6,
+          "stepId": "remove-item",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "select-immutable-list": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "consumer-child": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "watch-all": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "select-count": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "select-mutable-list": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "select-immutable-list": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "consumer-child": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "unrelated-badge-builds": {
+      "consumer-child": {
+       "value": 2,
+       "perStep": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0
+       ],
+       "byLabel": {
+        "BadgeText": 2
+       },
+       "byCause": {
+        "scheduled": 2
+       }
+      },
+      "select-count": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "select-immutable-list": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "select-mutable-list": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "watch-all": {
+       "value": 4,
+       "perStep": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        0,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 2,
+        "BadgeIcon": 2
+       },
+       "byCause": {
+        "scheduled": 2,
+        "parent": 2
+       }
+      }
+     },
+     "badge-builds": {
+      "consumer-child": {
+       "value": 9,
+       "perStep": [
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 1,
+        "BadgeText": 7,
+        "BadgeIcon": 1
+       },
+       "byCause": {
+        "initial": 3,
+        "scheduled": 6
+       }
+      },
+      "select-count": {
+       "value": 10,
+       "perStep": [
+        2,
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 5,
+        "BadgeIcon": 5
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 4,
+        "parent": 4
+       }
+      },
+      "select-immutable-list": {
+       "value": 10,
+       "perStep": [
+        2,
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 5,
+        "BadgeIcon": 5
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 4,
+        "parent": 4
+       }
+      },
+      "select-mutable-list": {
+       "value": 2,
+       "perStep": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 1,
+        "BadgeIcon": 1
+       },
+       "byCause": {
+        "initial": 2
+       }
+      },
+      "watch-all": {
+       "value": 14,
+       "perStep": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 7,
+        "BadgeIcon": 7
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 6,
+        "parent": 6
+       }
+      }
+     },
+     "dependency-builds": {
+      "consumer-child": {
+       "value": 6,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+       ],
+       "byLabel": {
+        "BadgeText": 6
+       },
+       "byCause": {
+        "scheduled": 6
+       }
+      },
+      "select-count": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 4
+       },
+       "byCause": {
+        "scheduled": 4
+       }
+      },
+      "select-immutable-list": {
+       "value": 4,
+       "perStep": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 4
+       },
+       "byCause": {
+        "scheduled": 4
+       }
+      },
+      "select-mutable-list": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "watch-all": {
+       "value": 6,
+       "perStep": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 6
+       },
+       "byCause": {
+        "scheduled": 6
+       }
+      }
+     }
+    },
+    "divergence": {
+     "select-count": {
+      "observable": null,
+      "internal": {
+       "step": 3,
+       "stepId": "apply-coupon",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     },
+     "select-mutable-list": {
+      "observable": {
+       "step": 1,
+       "stepId": "add-item",
+       "key": "visible",
+       "expected": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "actual": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ]
+      },
+      "internal": {
+       "step": 1,
+       "stepId": "add-item",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     },
+     "select-immutable-list": {
+      "observable": null,
+      "internal": {
+       "step": 3,
+       "stepId": "apply-coupon",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     },
+     "consumer-child": {
+      "observable": null,
+      "internal": {
+       "step": 0,
+       "stepId": "mount",
+       "removed": [],
+       "added": [
+        "BadgeText · initial"
+       ]
+      },
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "consumer-child",
+     "select-count",
+     "select-immutable-list",
+     "select-mutable-list",
+     "watch-all"
+    ]
+   }
+  },
+  "claims": {
+   "watch-rebuilds-on-any-notification": {
+    "status": "passed",
+    "test": "[claim:watch-rebuilds-on-any-notification] a widget that watches the model rebuilds for changes it does not display"
+   },
+   "select-filters-notifications": {
+    "status": "passed",
+    "test": "[claim:select-filters-notifications] select rebuilds only when the selected value changes"
+   },
+   "mutable-selection-is-stale": {
+    "status": "passed",
+    "test": "[claim:mutable-selection-is-stale] selecting a list that is mutated in place never reports a change"
+   },
+   "copy-on-write-restores-select": {
+    "status": "passed",
+    "test": "[claim:copy-on-write-restores-select] replacing the list makes the selected value change"
+   },
+   "consumer-child-is-reused": {
+    "status": "passed",
+    "test": "[claim:consumer-child-is-reused] Consumer rebuilds its builder and reuses the child it was given"
+   }
+  },
+  "graph": [
+   {
+    "from": "notify",
+    "to": "dirty",
+    "label": "watch marks the badge dirty on every notification",
+    "evidence": "test",
+    "claim": "watch-rebuilds-on-any-notification",
+    "variants": [
+     "watch-all"
+    ],
+    "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:watch-rebuilds-on-any-notification] a widget that watches the model rebuilds for changes it does not display"
+   },
+   {
+    "from": "notify",
+    "to": "aspect",
+    "label": "select re-runs the selector for each notification",
+    "evidence": "documented",
+    "variants": [
+     "select-count",
+     "select-mutable-list",
+     "select-immutable-list"
+    ],
+    "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html",
+    "support": "documented",
+    "note": "Supported by framework or package documentation, not by this run."
+   },
+   {
+    "from": "aspect",
+    "to": "dirty",
+    "label": "Only a changed count marks the badge dirty",
+    "evidence": "test",
+    "claim": "select-filters-notifications",
+    "variants": [
+     "select-count"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:select-filters-notifications] select rebuilds only when the selected value changes"
+   },
+   {
+    "from": "aspect",
+    "to": "count",
+    "label": "An in-place mutation compares the list with itself, so the badge never updates",
+    "evidence": "test",
+    "claim": "mutable-selection-is-stale",
+    "variants": [
+     "select-mutable-list"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:mutable-selection-is-stale] selecting a list that is mutated in place never reports a change"
+   },
+   {
+    "from": "aspect",
+    "to": "dirty",
+    "label": "A replaced list compares unequal, so the badge updates",
+    "evidence": "test",
+    "claim": "copy-on-write-restores-select",
+    "variants": [
+     "select-immutable-list"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:copy-on-write-restores-select] replacing the list makes the selected value change"
+   },
+   {
+    "from": "notify",
+    "to": "dirty",
+    "label": "The Consumer builder is marked dirty on every notification",
+    "evidence": "test",
+    "claim": "consumer-child-is-reused",
+    "variants": [
+     "consumer-child"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:consumer-child-is-reused] Consumer rebuilds its builder and reuses the child it was given"
+   },
+   {
+    "from": "dirty",
+    "to": "children",
+    "label": "A non-const BadgeIcon rebuilds with its parent unless passed as a Consumer child",
+    "evidence": "observed",
+    "measure": "unrelated-badge-builds",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "dirty",
+    "to": "count",
+    "label": "The rebuilt badge shows the current count",
+    "evidence": "observed",
+    "variants": [
+     "watch-all",
+     "select-count",
+     "select-immutable-list",
+     "consumer-child"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "aspect",
+    "to": "frame",
+    "label": "Deep comparison of a selected list costs time proportional to its length",
+    "evidence": "inferred",
+    "variants": [
+     "select-immutable-list"
+    ],
+    "needed": "A benchmark of select with DeepCollectionEquality across list sizes, in profile or AOT mode.",
+    "support": "inferred",
+    "note": "Statically inferred from the source; not executed."
+   },
+   {
+    "from": "children",
+    "to": "frame",
+    "label": "Fewer badge builds may reduce UI-thread time",
+    "evidence": "hypothetical",
+    "needed": "Profile-mode frame timings on a device. A badge is too small for this to be measurable in isolation.",
+    "support": "hypothetical",
+    "note": "Profile-mode frame timings on a device. A badge is too small for this to be measurable in isolation."
+   }
+  ],
+  "outcomes": {
+   "watch-all": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "select-count": {
+    "class": "verified-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 0."
+    ]
+   },
+   "select-mutable-list": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Essential contract failed: “Visible text matches the baseline after every interaction”. Differed from the baseline at 6 of 7 compared steps; first at step 1.",
+     "Essential contract failed: “The badge shows the number of items in the cart”. Violated at 6 of 7 applicable steps; first at step 1.",
+     "It changes badge builds on unrelated changes from 4 to 0, but a faster or narrower implementation that breaks an essential contract is not an improvement."
+    ]
+   },
+   "select-immutable-list": {
+    "class": "improvement-with-tradeoffs",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 0.",
+     "Trade-off: Every add or remove copies the list.",
+     "Trade-off: Every notification compares the selected list element by element."
+    ]
+   },
+   "consumer-child": {
+    "class": "improvement-with-tradeoffs",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 2.",
+     "Trade-off: The Consumer builder still runs for every notification, including those that do not change the count."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "alternatives-viable",
+   "viable": [
+    "select-count",
+    "select-immutable-list",
+    "consumer-child"
+   ],
+   "text": "Select the count, Select a replaced list and Consumer with child preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting one."
+  }
+ }
+}

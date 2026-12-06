@@ -76,6 +76,8 @@ export function classifyVariant({ experiment, variant, contracts, comparison, se
   return { class: 'verified-improvement', reasons };
 }
 
+export const listText = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
 export function concludeExperiment(experiment, outcomes) {
   const viable = experiment.variants.filter(variant =>
     ['verified-improvement', 'improvement-with-tradeoffs'].includes(outcomes[variant.id]?.class));
@@ -88,6 +90,6 @@ export function concludeExperiment(experiment, outcomes) {
   return {
     class: 'alternatives-viable',
     viable: viable.map(variant => variant.id),
-    text: `${viable.map(variant => variant.label).join(' and ')} preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting ${viable.length > 1 ? 'one' : 'it'}.`,
+    text: `${listText(viable.map(variant => variant.label))} preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting ${viable.length > 1 ? 'one' : 'it'}.`,
   };
 }

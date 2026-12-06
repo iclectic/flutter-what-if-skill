@@ -81,6 +81,7 @@ export async function renderReport(records, { depth = 'developer' } = {}) {
   if (!['beginner', 'developer', 'internals'].includes(depth)) throw new Error(`Unknown depth ${depth}.`);
   const schemas = await loadSchemas();
   for (const record of records) await checkRecord(record, schemas);
+  records = [...records].sort((a, b) => (a.experiment.laboratory ?? 99) - (b.experiment.laboratory ?? 99));
 
   const imports = {};
   for (const name of reportModules) imports[`#${name}`] = dataUrl(await readFile(join(reportDir, `${name}.mjs`), 'utf8'), 'text/javascript');
