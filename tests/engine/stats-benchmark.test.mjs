@@ -22,6 +22,8 @@ test('seeded randomness and the bootstrap are reproducible', () => {
   const a = new SeededRandom(7);
   const b = new SeededRandom(7);
   assert.deepEqual(Array.from({ length: 5 }, () => a.nextInt(100)), Array.from({ length: 5 }, () => b.nextInt(100)));
+  const shared = new SeededRandom(42);
+  assert.deepEqual([shared.nextUint32(), shared.nextUint32(), shared.nextUint32()], [11355432, 2836018348, 476557059], 'same values as the Dart probe');
   const reference = [10, 11, 10.5, 10.2, 9.9, 10.1, 10.4];
   const candidate = reference.map(value => value * 0.5);
   const first = bootstrapMedianRatio(reference, candidate, { seed: 3 });

@@ -1,0 +1,37 @@
+# Counterfactual variants
+
+A counterfactual is the code as it would be if one decision had gone the other way. The comparison is only interpretable if the variants differ in that decision and nothing else.
+
+## The one-variable rule
+
+- Copy the baseline into each variant file and change only the intervention. Put everything else in a shared file that every variant imports (the labs use `shared.dart`).
+- Set `variables` on each variant: `0` for the baseline, `1` for a single change. If a variant changes two things (a new owner *and* a new notification mechanism), either split it into two variants or set `variables: 2` and write an `attribution` note. The validator warns when a multi-variable variant has no note.
+- Keep the same widget tree shape where the question is not about the tree. A variant that adds a `const` constructor while moving state changes two variables.
+- Record known costs in `costs`. They become trade-offs in the outcome and report, so they are never forgotten when a variant wins on its primary measure.
+
+## Which variants to build
+
+1. **The baseline**: the user's code as it is.
+2. **The proposal**: the change the user asked about.
+3. **The strongest alternative**: the variant an experienced reviewer would suggest instead. If the proposal wins against a weak alternative only, the experiment proves little.
+4. **A diagnostic variant** when it sharpens the explanation: one expected to fail for a known reason (for example `select` on a list mutated in place, or `UniqueKey()` in `build`). If it unexpectedly passes, the explanation is wrong.
+
+## Families
+
+**State ownership and setState.** Move the field and its `setState` to the lowest widget that needs it; compare with a parent-owned `ValueNotifier` plus `ValueListenableBuilder`, and with hoisting the unchanged subtree into a stable instance. Contracts: visible output, state surviving navigation or tab switches, side effects. Measures: builds outside the changed subtree during the interaction (`labels`, `steps`), split by cause (`initial`, `scheduled`, `parent`).
+
+**Provider.** Compare `context.watch<T>()`, `context.select<T, R>()`, `Consumer<T>` with a `child`, and `Selector`. Always include the equality of the selected value as a variable: a selected mutable collection is a different experiment from a selected scalar. Pin `provider` exactly (the labs use 6.1.5+1).
+
+**Riverpod and Bloc.** Compare `ref.watch(provider)` with `ref.watch(provider.select(...))`, or `BlocBuilder` with and without `buildWhen` and `BlocSelector`. State classes' `==` decides what counts as a change, so make equality a controlled variable. Pin the exact package versions in the experiment's pubspec and record them; behaviour differs across major versions. No recorded lab covers these packages yet, so every claim needs a `[claim:]` test in the user's workspace.
+
+**Keys and identity.** Compare no key, `ValueKey(stableId)`, `ObjectKey(item)`, `UniqueKey()` and index-derived keys under the operations the list really sees: insert at the top, reload with new instances, reorder, remove. State held in rows (expansion, text fields, animations) is what reveals identity bugs.
+
+**Rebuild and rendering.** `const` constructors, extracting widgets, `RepaintBoundary`, narrower builders. Build counts are observable in tests; paint and raster cost are not. Measure frame times only in profile mode on a device and label them with the device.
+
+**Async.** Compare no guard, a `mounted` check, a latest-request token, cancellation, and debouncing. Drive completion order explicitly with completers so every ordering can be explored (the async-race lab's `FakeSearchApi.resolve(index)`).
+
+**Data structures and algorithms.** A list scan versus an index, eager versus lazy work. These are usually break-even questions; see [benchmarking.md](benchmarking.md). Also check semantics: indexes change which duplicate wins.
+
+## Naming
+
+Use ids that say what changed (`child-owned`, `select-count`, `value-key`, `latest-token`), and labels a reader recognises (`ValueKey(task.id)`). Ids must match `^[a-z0-9][a-z0-9-]*$`.
