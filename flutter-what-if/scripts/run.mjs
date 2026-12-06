@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { assembleEvidence, collectArtifacts, collectSources, loadExperiment } from '../experiment-engine/node/evidence.mjs';
 import { flutterVersion, hostDescription } from '../experiment-engine/node/environment.mjs';
 import { execute, lockedVersions, parseTestReport } from '../experiment-engine/node/flutter.mjs';
-import { isolatePackage } from '../experiment-engine/node/isolate.mjs';
+import { fingerprint, isolatePackage } from '../experiment-engine/node/isolate.mjs';
 import { runBenchmark } from '../experiment-engine/node/benchmark.mjs';
 import { summariseBenchmark } from '../experiment-engine/benchmark.mjs';
 
@@ -64,6 +64,7 @@ async function main() {
     return;
   }
 
+  const before = fingerprint(packageDir);
   const isolation = isolatePackage(packageDir, { label: experiment.id });
   log(`Isolated copy: ${isolation.packageDir}`);
   const timeoutMs = Number(values.timeout) * 1000;
@@ -100,7 +101,7 @@ async function main() {
     const run = {
       ...base,
       status: test.timedOut ? 'timed-out' : Object.keys(traces).length ? 'executed' : 'failed',
-      isolation: { strategy: isolation.strategy, originalModified: false },
+      isolation: { strategy: isolation.strategy, originalModified: fingerprint(packageDir) !== before, skippedLinks: isolation.skippedLinks },
       environment: { flutter, packages: pick(packages, ['provider', 'flutter_riverpod', 'flutter_bloc', 'bloc', 'collection']) },
       commands,
       tests,

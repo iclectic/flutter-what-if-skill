@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { analyse } from '../analyse.mjs';
 import { validateExperimentReferences, validateSchema } from '../schema.mjs';
@@ -29,7 +29,12 @@ export function collectSources(experiment, packageDir) {
     for (const name of readdirSync(absolute).sort()) if (name.endsWith('.dart')) files.add(join(directory, name));
   }
   if (experiment.test) files.add(experiment.test);
-  return [...files].filter(file => existsSync(join(packageDir, file))).map(file => {
+  const root = realpathSync(packageDir);
+  const inside = file => {
+    const real = realpathSync(join(packageDir, file));
+    return real.startsWith(`${root}/`);
+  };
+  return [...files].filter(file => existsSync(join(packageDir, file)) && inside(file)).map(file => {
     const content = readFileSync(join(packageDir, file), 'utf8');
     return { path: file, sha256: sha256(content), content };
   });

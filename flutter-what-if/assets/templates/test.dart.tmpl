@@ -1,0 +1,45 @@
+// Workloads, observations and claims for the "{{TITLE}}" experiment.
+//
+// Run with: WHAT_IF_OUT=/tmp/what-if-traces flutter test {{TEST_PATH}}
+import 'package:flutter_test/flutter_test.dart';
+import 'package:what_if_probe/what_if_probe.dart';
+
+import '{{VARIANTS_IMPORT}}';
+
+List<Interaction> standardWorkload() => [
+      // One Interaction per user action. Ids and labels must match the
+      // "standard" workload in the experiment file.
+      Interaction('first-action', 'Describe the first action', (tester) async {
+        await tester.pump();
+      }),
+    ];
+
+Map<String, Object?> observe(WidgetTester tester) => {
+      // What the user can see after each step. Contracts compare these.
+      'visible': visibleText(),
+    };
+
+Future<Map<String, Object?>> run(WidgetTester tester, String variant) async {
+  final trace = await runWorkload(
+    tester,
+    experiment: experimentId,
+    variant: variant,
+    workload: 'standard',
+    app: host(variants[variant]!()),
+    interactions: standardWorkload(),
+    observe: observe,
+  );
+  writeTrace(trace);
+  return trace;
+}
+
+void main() {
+  for (final variant in variants.keys) {
+    testWidgets('workload standard runs against $variant', (tester) async {
+      await run(tester, variant);
+    });
+  }
+
+  // Claims back graph edges with evidence "test". Name them in the test
+  // description as [claim:some-id] and assert the framework behaviour directly.
+}

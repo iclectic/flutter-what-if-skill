@@ -1,0 +1,14 @@
+// Variants for the "{{TITLE}}" experiment.
+//
+// Each variant is a copy of the code under test that differs from the
+// baseline in exactly one variable. Wrap the widgets you want to observe with
+// WhatIf.build(context, 'Label') and their States with WhatIf.lifecycle.
+import 'package:flutter/material.dart';
+
+const String experimentId = '{{ID}}';
+
+final Map<String, Widget Function()> variants = {
+{{VARIANT_ENTRIES}}
+};
+
+Widget host(Widget screen) => MaterialApp(home: Scaffold(body: screen));

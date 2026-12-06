@@ -1,0 +1,45 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "{{ID}}",
+  "title": "{{TITLE}}",
+  "question": "{{QUESTION}}",
+  "summary": "Replace: what the code under test does and what is being compared.",
+  "mode": "controlled-experiment",
+  "hypothesis": {
+    "origin": "user-defined",
+    "statement": "Replace: changing X will change Y while preserving Z.",
+    "intervention": "Replace: the single change made by the candidate.",
+    "expected": "Replace: the observable result you expect.",
+    "independent": ["Replace: the variable you change"],
+    "dependent": ["Replace: what you observe"],
+    "controlled": ["The same workload and inputs for every variant", "The pinned Flutter SDK and package versions"],
+    "constraints": ["Replace: behaviour that must not change"],
+    "confounders": [],
+    "acceptance": ["Every essential contract passes", "Replace: the improvement that would count"],
+    "falsification": ["Any essential contract fails", "Replace: the result that would refute the hypothesis"],
+    "assumptions": []
+  },
+  "baseline": "{{BASELINE}}",
+  "variants": [
+{{VARIANT_OBJECTS}}
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Standard workload",
+      "interactions": [
+        { "id": "first-action", "label": "Describe the first action" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "The user sees the same content as with the original", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "measures": [
+    { "id": "builds", "label": "Instrumented builds", "description": "Build executions recorded by WhatIf.build across the workload.", "unit": "builds", "direction": "lower", "primary": true }
+  ],
+  "test": "{{TEST_PATH}}",
+  "references": [],
+  "limitations": ["Replace: what this experiment does not show."]
+}

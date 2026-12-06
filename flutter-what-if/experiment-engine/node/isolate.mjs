@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 
@@ -15,9 +16,18 @@ export function isolatePackage(packageDir, { label = 'experiment' } = {}) {
   if (!existsSync(join(source, 'pubspec.yaml'))) throw new Error(`No pubspec.yaml in ${source}`);
   const root = mkdtempSync(join(os.tmpdir(), `what-if-${label.replace(/[^a-z0-9-]/gi, '')}-`));
   const target = join(root, basename(source));
+  const skippedLinks = [];
   cpSync(source, target, {
     recursive: true,
-    filter: path => !excluded.has(basename(path)),
+    filter: path => {
+      if (excluded.has(basename(path))) return false;
+      // A link could point outside the package, letting the experiment read or write the user's files.
+      if (path !== source && lstatSync(path).isSymbolicLink()) {
+        skippedLinks.push(path.slice(source.length + 1));
+        return false;
+      }
+      return true;
+    },
   });
   const pubspecPath = join(target, 'pubspec.yaml');
   const pubspec = readFileSync(pubspecPath, 'utf8').replace(/^(\s+path:\s*)(['"]?)([^'"\n]+)\2\s*$/gm, (line, prefix, quote, path) =>
@@ -27,6 +37,7 @@ export function isolatePackage(packageDir, { label = 'experiment' } = {}) {
     root,
     packageDir: target,
     strategy: 'temporary-copy',
+    skippedLinks,
     cleanup: () => rmSync(root, { recursive: true, force: true }),
   };
 }
@@ -55,4 +66,23 @@ export function isolateWorktree(repoDir, { label = 'experiment' } = {}) {
       rmSync(root, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * A digest of every path, size and modification time under a package, used to
+ * check that an experiment left the original untouched.
+ */
+export function fingerprint(packageDir) {
+  const hash = createHash('sha256');
+  const walk = directory => {
+    for (const name of readdirSync(directory).sort()) {
+      if (excluded.has(name)) continue;
+      const path = join(directory, name);
+      const stats = lstatSync(path);
+      hash.update(`${path.slice(packageDir.length)}\0${stats.size}\0${stats.mtimeMs}\n`);
+      if (stats.isDirectory()) walk(path);
+    }
+  };
+  walk(resolve(packageDir));
+  return hash.digest('hex');
 }
