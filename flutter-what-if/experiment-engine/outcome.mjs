@@ -71,7 +71,7 @@ export function classifyVariant({ experiment, variant, contracts, comparison, se
       for (const cost of variant.costs ?? []) reasons.push(`Trade-off: ${cost}`);
       return { class: variant.costs?.length ? 'improvement-with-tradeoffs' : 'verified-improvement', reasons };
     }
-    return { class: 'inconclusive', reasons: [...reasons, 'No primary measurement was available.'] };
+    return { class: 'inconclusive', reasons: [...reasons, 'No primary measure was declared, so behaviour matched but no benefit is claimed.'] };
   }
   const delta = comparison.value - comparison.baseline;
   const better = comparison.direction === 'higher' ? delta > 0 : delta < 0;
@@ -109,6 +109,14 @@ export function concludeExperiment(experiment, outcomes) {
   const viable = experiment.variants.filter(variant =>
     ['verified-improvement', 'improvement-with-tradeoffs'].includes(outcomes[variant.id]?.class));
   if (!viable.length) {
+    const matched = experiment.variants.filter(variant => outcomes[variant.id]?.class === 'inconclusive');
+    if (matched.length) {
+      return {
+        class: 'inconclusive',
+        viable: [],
+        text: `${listText(matched.map(variant => variant.label))} matched the original in every executed workload, but no measure of benefit was declared, so this experiment does not show that adopting ${matched.length > 1 ? 'one' : 'it'} is worthwhile. The other alternatives broke an essential contract or brought no improvement.`,
+      };
+    }
     const executed = Object.values(outcomes).some(outcome => outcome.class !== 'insufficient-environment' && outcome.class !== 'reference');
     return executed
       ? { class: 'original-preferable', viable: [], text: 'No alternative both preserved the essential contracts and improved the primary measure, so the original implementation remains preferable under the tested conditions.' }

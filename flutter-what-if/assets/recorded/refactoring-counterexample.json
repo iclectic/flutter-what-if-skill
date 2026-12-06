@@ -1,0 +1,1529 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "refactoring-counterexample--2026-12-06T23-29-55-596Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "refactoring-counterexample",
+  "laboratory": 6,
+  "title": "Refactoring Counterexample What-If",
+  "question": "Can I replace the firstWhere lookup with a Map index without changing what the basket shows?",
+  "summary": "The basket shows prices for the products it refers to, looked up in a catalogue fed by an external product feed. Swapping the linear lookup for a Map index passes the hand-written workload. A seeded search over feed sequences then looks for any sequence that makes the two disagree, shrinks it, and turns it into a regression test.",
+  "mode": "regression-investigation",
+  "levels": {
+   "beginner": "If the feed ever lists the same product twice, the old code shows the first entry and a lookup table built the obvious way keeps the last one. The search tries many feed sequences until it finds one that shows the difference, then cuts it down to the two steps that matter.",
+   "developer": "A collection-for map literal ({for (p in items) p.id: p}) overwrites earlier entries, so duplicate ids resolve to the last product, while firstWhere returns the first. The refactoring is only equivalent if ids are unique — an invariant the feed does not enforce. putIfAbsent preserves first-wins semantics.",
+   "internals": "Map literal entries are inserted in order with []= semantics, so a later key replaces the earlier value while keeping the original insertion position. The search draws seeded feed sequences, compares each step's visible text with the baseline's, and applies ddmin to the first diverging sequence, keeping only reductions that reproduce the same failure kind."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Replacing the list scan with a Map index changes no visible price for any sequence of feed changes.",
+   "intervention": "Replace the scan in find with a lazily rebuilt Map index.",
+   "expected": "No feed sequence within the search budget makes the basket differ from the original.",
+   "independent": [
+    "The lookup implementation"
+   ],
+   "dependent": [
+    "The prices shown after every feed change"
+   ],
+   "controlled": [
+    "The same BasketPrices widget and feed sequences",
+    "Flutter 3.50.2 and Dart 3.14.2",
+    "Seeded generation with a fixed alphabet of eight feed changes"
+   ],
+   "constraints": [
+    "The basket must show exactly what the original shows"
+   ],
+   "confounders": [
+    "Whether real feeds ever contain duplicate ids is outside this experiment; the search shows that the behaviour differs if they do"
+   ],
+   "acceptance": [
+    "No counterexample within the search budget",
+    "The standard workload matches the baseline"
+   ],
+   "falsification": [
+    "Any feed sequence makes a visible price differ from the baseline"
+   ],
+   "assumptions": [
+    "The feed is applied one change at a time"
+   ]
+  },
+  "baseline": "list-scan",
+  "variants": [
+   {
+    "id": "list-scan",
+    "label": "firstWhere scan",
+    "summary": "The original code. find returns the first product with the id.",
+    "files": [
+     "lib/break_even/scan_catalogue.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "map-index",
+    "label": "Map literal index",
+    "summary": "find reads {for (p in items) p.id: p}, rebuilt after each change.",
+    "intervention": "Collection-for map literal",
+    "hypothesis": "Equivalent to the scan.",
+    "files": [
+     "lib/break_even/indexed_catalogue.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the lookup implementation."
+   },
+   {
+    "id": "map-index-first-wins",
+    "label": "First-wins index",
+    "summary": "As the map index, but built with putIfAbsent so the first product for an id is kept.",
+    "intervention": "index.putIfAbsent(p.id, () => p)",
+    "hypothesis": "Equivalent to the scan, including for duplicates.",
+    "files": [
+     "lib/refactoring/first_wins_catalogue.dart"
+    ],
+    "variables": 2,
+    "attribution": "Relative to the map literal index, one variable changed: duplicate handling.",
+    "costs": [
+     "The first-wins rule is implicit; a later reader may “simplify” it back to a map literal."
+    ]
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Unique ids",
+    "description": "Three products are added and repriced. No id is repeated.",
+    "interactions": [
+     {
+      "id": "add",
+      "label": "Feed adds product 1 at £10"
+     },
+     {
+      "id": "add",
+      "label": "Feed adds product 2 at £20"
+     },
+     {
+      "id": "replace",
+      "label": "Feed reprices product 1 to £40"
+     },
+     {
+      "id": "add",
+      "label": "Feed adds product 3 at £30"
+     },
+     {
+      "id": "replace",
+      "label": "Feed reprices product 3 to £60"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "visible-output",
+    "title": "The basket shows the same prices as the original after every feed change",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   }
+  ],
+  "counterexample": {
+   "variant": "map-index",
+   "contract": "visible-output",
+   "budget": 300,
+   "seed": 6,
+   "alphabet": [
+    "Feed adds product 1, 2 or 3 at a fixed price",
+    "Feed adds product 1 or 2 at a second price",
+    "Feed reprices product 1, 2 or 3"
+   ]
+  },
+  "graph": {
+   "nodes": [
+    {
+     "id": "feed",
+     "label": "Product feed",
+     "detail": "May repeat an id",
+     "layer": 0
+    },
+    {
+     "id": "duplicate",
+     "label": "Duplicate id",
+     "detail": "Two products share an id",
+     "layer": 1
+    },
+    {
+     "id": "lookup",
+     "label": "Lookup rule",
+     "detail": "Which duplicate find returns",
+     "layer": 2
+    },
+    {
+     "id": "price",
+     "label": "Price shown",
+     "detail": "What the user sees",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "feed",
+     "to": "duplicate",
+     "label": "The feed does not enforce unique ids",
+     "evidence": "observed"
+    },
+    {
+     "from": "duplicate",
+     "to": "lookup",
+     "label": "firstWhere returns the first match",
+     "evidence": "documented",
+     "variants": [
+      "list-scan"
+     ],
+     "source": "https://api.dart.dev/dart-core/Iterable/firstWhere.html"
+    },
+    {
+     "from": "duplicate",
+     "to": "lookup",
+     "label": "A map literal keeps the last value for a repeated key",
+     "evidence": "test",
+     "claim": "map-literal-keeps-last-duplicate",
+     "variants": [
+      "map-index"
+     ],
+     "source": "https://dart.dev/language/collections#maps"
+    },
+    {
+     "from": "duplicate",
+     "to": "lookup",
+     "label": "putIfAbsent keeps the first value",
+     "evidence": "test",
+     "claim": "first-wins-index-matches-scan",
+     "variants": [
+      "map-index-first-wins"
+     ],
+     "source": "https://api.dart.dev/dart-core/Map/putIfAbsent.html"
+    },
+    {
+     "from": "lookup",
+     "to": "price",
+     "label": "The last-wins index shows the later price",
+     "evidence": "observed",
+     "variants": [
+      "map-index"
+     ]
+    },
+    {
+     "from": "feed",
+     "to": "duplicate",
+     "label": "Production feeds contain duplicate ids",
+     "evidence": "unresolved",
+     "needed": "A sample of real feed data, or the feed's specification, stating whether ids can repeat."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Matches the original",
+    "basis": "contracts",
+    "contracts": [
+     "visible-output",
+     "no-framework-errors"
+    ]
+   },
+   {
+    "id": "clarity",
+    "label": "Intent visible in code",
+    "basis": "assessment",
+    "assessments": {
+     "list-scan": {
+      "rank": 0,
+      "note": "firstWhere states the rule."
+     },
+     "map-index": {
+      "rank": 2,
+      "note": "Looks equivalent but is not for duplicates."
+     },
+     "map-index-first-wins": {
+      "rank": 1,
+      "note": "putIfAbsent states the rule, if the reader notices it."
+     }
+    }
+   }
+  ],
+  "test": "test/refactoring_counterexample_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "Iterable.firstWhere (Dart API)",
+    "url": "https://api.dart.dev/dart-core/Iterable/firstWhere.html"
+   },
+   {
+    "title": "Map.putIfAbsent (Dart API)",
+    "url": "https://api.dart.dev/dart-core/Map/putIfAbsent.html"
+   },
+   {
+    "title": "Collections: maps (Dart language)",
+    "url": "https://dart.dev/language/collections#maps"
+   },
+   {
+    "title": "Zeller and Hildebrandt, Simplifying and Isolating Failure-Inducing Input (2002)",
+    "url": "https://www.st.cs.uni-saarland.de/papers/tse2002/"
+   }
+  ],
+  "limitations": [
+   "The search explored at most 300 sequences of 4 to 12 changes over three ids. Finding no counterexample for the first-wins index bounds the search; it does not prove equivalence.",
+   "Performance is not measured here; see the break-even laboratory for the cost of rebuilding an index."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:29:55.596Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.14,
+    0.22,
+    0.17
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab refactoring-counterexample --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/refactoring_counterexample_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 270
+   },
+   {
+    "command": "flutter test test/refactoring_counterexample_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 11846,
+    "timedOut": false
+   },
+   {
+    "command": "flutter test test/generated/regression__refactoring_counterexample_test.dart --dart-define=WHAT_IF_VARIANT=list-scan",
+    "code": 0,
+    "durationMs": 5788
+   },
+   {
+    "command": "flutter test test/generated/regression__refactoring_counterexample_test.dart --dart-define=WHAT_IF_VARIANT=map-index",
+    "code": 1,
+    "durationMs": 5662
+   },
+   {
+    "command": "flutter test test/generated/regression__refactoring_counterexample_test.dart --dart-define=WHAT_IF_VARIANT=map-index-first-wins",
+    "code": 0,
+    "durationMs": 5694
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against list-scan",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5256
+   },
+   {
+    "name": "workload standard runs against map-index",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5304
+   },
+   {
+    "name": "workload standard runs against map-index-first-wins",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5340
+   },
+   {
+    "name": "[claim:map-literal-keeps-last-duplicate] a Map built from a list keeps the last product for a duplicated id",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5396
+   },
+   {
+    "name": "[claim:first-wins-index-matches-scan] putIfAbsent keeps the first product, as firstWhere does",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5429
+   },
+   {
+    "name": "[search] seeded counterexample search and minimisation",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 11096
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "counterexample": {
+   "list-scan": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "list-scan",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 6,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £15",
+      "args": {
+       "id": 1,
+       "price": 15
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "map-index": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "map-index",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 6,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £15",
+      "args": {
+       "id": 1,
+       "price": 15
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "map-index-first-wins": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "map-index-first-wins",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 6,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £15",
+      "args": {
+       "id": 1,
+       "price": 15
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  },
+  "standard": {
+   "list-scan": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "list-scan",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 2 at £20",
+      "args": {
+       "id": 2,
+       "price": 20
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "replace",
+      "label": "Feed reprices product 1 to £40",
+      "args": {
+       "id": 1,
+       "price": 40
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add",
+      "label": "Feed adds product 3 at £30",
+      "args": {
+       "id": 3,
+       "price": 30
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £30"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "replace",
+      "label": "Feed reprices product 3 to £60",
+      "args": {
+       "id": 3,
+       "price": 60
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £60"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "map-index": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "map-index",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 2 at £20",
+      "args": {
+       "id": 2,
+       "price": 20
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "replace",
+      "label": "Feed reprices product 1 to £40",
+      "args": {
+       "id": 1,
+       "price": 40
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add",
+      "label": "Feed adds product 3 at £30",
+      "args": {
+       "id": 3,
+       "price": 30
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £30"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "replace",
+      "label": "Feed reprices product 3 to £60",
+      "args": {
+       "id": 3,
+       "price": 60
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £60"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "map-index-first-wins": {
+    "schema": "what-if/trace@1",
+    "experiment": "refactoring-counterexample",
+    "variant": "map-index-first-wins",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: unavailable",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "add",
+      "label": "Feed adds product 1 at £10",
+      "args": {
+       "id": 1,
+       "price": 10
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "add",
+      "label": "Feed adds product 2 at £20",
+      "args": {
+       "id": 2,
+       "price": 20
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £10",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "replace",
+      "label": "Feed reprices product 1 to £40",
+      "args": {
+       "id": 1,
+       "price": 40
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: unavailable"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "add",
+      "label": "Feed adds product 3 at £30",
+      "args": {
+       "id": 3,
+       "price": 30
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £30"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "replace",
+      "label": "Feed reprices product 3 to £60",
+      "args": {
+       "id": 3,
+       "price": 60
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Product 1: £40",
+        "Product 2: £20",
+        "Product 3: £60"
+       ],
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {
+  "counterexample": {
+   "seed": 6,
+   "budget": 300,
+   "explored": 4,
+   "found": true,
+   "variant": "map-index",
+   "contract": "visible-output",
+   "failure": "visible-output",
+   "original": [
+    {
+     "op": "add",
+     "id": 1,
+     "price": 10,
+     "label": "Feed adds product 1 at £10"
+    },
+    {
+     "op": "replace",
+     "id": 1,
+     "price": 40,
+     "label": "Feed reprices product 1 to £40"
+    },
+    {
+     "op": "add",
+     "id": 3,
+     "price": 30,
+     "label": "Feed adds product 3 at £30"
+    },
+    {
+     "op": "replace",
+     "id": 2,
+     "price": 50,
+     "label": "Feed reprices product 2 to £50"
+    },
+    {
+     "op": "replace",
+     "id": 2,
+     "price": 50,
+     "label": "Feed reprices product 2 to £50"
+    },
+    {
+     "op": "add",
+     "id": 1,
+     "price": 15,
+     "label": "Feed adds product 1 at £15"
+    },
+    {
+     "op": "add",
+     "id": 3,
+     "price": 30,
+     "label": "Feed adds product 3 at £30"
+    },
+    {
+     "op": "add",
+     "id": 1,
+     "price": 10,
+     "label": "Feed adds product 1 at £10"
+    },
+    {
+     "op": "add",
+     "id": 1,
+     "price": 10,
+     "label": "Feed adds product 1 at £10"
+    }
+   ],
+   "minimal": {
+    "sequence": [
+     {
+      "op": "add",
+      "id": 1,
+      "price": 15,
+      "label": "Feed adds product 1 at £15"
+     },
+     {
+      "op": "add",
+      "id": 1,
+      "price": 10,
+      "label": "Feed adds product 1 at £10"
+     }
+    ],
+    "tests": 22,
+    "oneMinimal": true
+   },
+   "expectations": {
+    "list-scan": "pass",
+    "map-index": "fail",
+    "map-index-first-wins": "pass"
+   },
+   "others": [
+    {
+     "variant": "map-index-first-wins",
+     "explored": 300,
+     "found": false
+    }
+   ],
+   "generator": "Between 4 and 12 feed changes drawn uniformly from: Feed adds product 1 at £10; Feed adds product 2 at £20; Feed adds product 3 at £30; Feed adds product 1 at £15; Feed adds product 2 at £25; Feed reprices product 1 to £40; Feed reprices product 2 to £50; Feed reprices product 3 to £60."
+  },
+  "regression--refactoring-counterexample": {
+   "source": "// Generated by the Flutter What-If Engine from a minimised counterexample\n// (search seed 6). Expected values are what the original list scan shows.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/refactoring/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'list-scan');\n\nvoid main() {\n  testWidgets('basket prices match the original lookup for duplicated ids', (tester) async {\n    final key = GlobalKey<BasketPricesState>();\n    await tester.pumpWidget(host(variants[variant]!(const []), key));\n    final state = key.currentState!;\n    // Feed adds product 1 at £15\n    state.add(1, 15);\n    await tester.pump();\n    expect(visibleText().join(' | '), 'Product 1: £15 | Product 2: unavailable | Product 3: unavailable');\n    // Feed adds product 1 at £10\n    state.add(1, 10);\n    await tester.pump();\n    expect(visibleText().join(' | '), 'Product 1: £15 | Product 2: unavailable | Product 3: unavailable');\n  });\n}\n",
+   "expectations": {
+    "list-scan": "pass",
+    "map-index": "fail",
+    "map-index-first-wins": "pass"
+   }
+  },
+  "regressionVerification": [
+   {
+    "artifact": "regression--refactoring-counterexample",
+    "file": "test/generated/regression__refactoring_counterexample_test.dart",
+    "variant": "list-scan",
+    "expected": "pass",
+    "actual": "pass",
+    "confirmed": true
+   },
+   {
+    "artifact": "regression--refactoring-counterexample",
+    "file": "test/generated/regression__refactoring_counterexample_test.dart",
+    "variant": "map-index",
+    "expected": "fail",
+    "actual": "fail",
+    "confirmed": true
+   },
+   {
+    "artifact": "regression--refactoring-counterexample",
+    "file": "test/generated/regression__refactoring_counterexample_test.dart",
+    "variant": "map-index-first-wins",
+    "expected": "pass",
+    "actual": "pass",
+    "confirmed": true
+   }
+  ]
+ },
+ "sources": [
+  {
+   "path": "lib/break_even/scan_catalogue.dart",
+   "sha256": "745b638e217716c2c8b682f16aab557bb7eb9bcf13ffbed0e1f392790f3e74c7",
+   "content": "import 'product.dart';\n\n/// Baseline: every lookup scans the list.\nclass ScanCatalogue implements Catalogue {\n  ScanCatalogue(Iterable<Product> products) : items = List.of(products);\n\n  @override\n  final List<Product> items;\n\n  @override\n  Product? find(int id) {\n    for (final product in items) {\n      if (product.id == id) return product;\n    }\n    return null;\n  }\n\n  @override\n  void replace(Product product) {\n    final index = items.indexWhere((p) => p.id == product.id);\n    if (index >= 0) items[index] = product;\n  }\n\n  @override\n  void add(Product product) => items.add(product);\n}\n"
+  },
+  {
+   "path": "lib/break_even/indexed_catalogue.dart",
+   "sha256": "21179bc996c22a24d92af17e3bb112013fbe97507a0ac757ea9d94395e4a5198",
+   "content": "import 'product.dart';\n\n/// Alternative: lookups use a Map from id to product, rebuilt lazily after\n/// every change.\nclass IndexedCatalogue implements Catalogue {\n  IndexedCatalogue(Iterable<Product> products) : items = List.of(products);\n\n  @override\n  final List<Product> items;\n\n  Map<int, Product>? _index;\n\n  @override\n  Product? find(int id) =>\n      (_index ??= {for (final product in items) product.id: product})[id];\n\n  @override\n  void replace(Product product) {\n    final index = items.indexWhere((p) => p.id == product.id);\n    if (index >= 0) items[index] = product;\n    _index = null;\n  }\n\n  @override\n  void add(Product product) {\n    items.add(product);\n    _index = null;\n  }\n}\n"
+  },
+  {
+   "path": "lib/refactoring/first_wins_catalogue.dart",
+   "sha256": "7010e0d1065e3299216a4b58fa526c4b8fb323894b7109b80b365090ad3ef1a7",
+   "content": "import '../break_even/product.dart';\n\n/// Alternative: a lazily rebuilt Map index that keeps the first product for\n/// each id, as a scan does.\nclass FirstWinsCatalogue implements Catalogue {\n  FirstWinsCatalogue(Iterable<Product> products) : items = List.of(products);\n\n  @override\n  final List<Product> items;\n\n  Map<int, Product>? _index;\n\n  @override\n  Product? find(int id) => (_index ??= _build())[id];\n\n  Map<int, Product> _build() {\n    final index = <int, Product>{};\n    for (final product in items) {\n      index.putIfAbsent(product.id, () => product);\n    }\n    return index;\n  }\n\n  @override\n  void replace(Product product) {\n    final index = items.indexWhere((p) => p.id == product.id);\n    if (index >= 0) items[index] = product;\n    _index = null;\n  }\n\n  @override\n  void add(Product product) {\n    items.add(product);\n    _index = null;\n  }\n}\n"
+  },
+  {
+   "path": "lib/break_even/product.dart",
+   "sha256": "e7d78b34fae968d5682d63d857d53beacad8a1298aeaf25cb418f0828b93443c",
+   "content": "/// A catalogue entry. Pure Dart, so the AOT benchmark can use it without\n/// Flutter.\nclass Product {\n  const Product(this.id, this.name, this.price);\n\n  final int id;\n  final String name;\n  final int price;\n}\n\n/// The operations both catalogue implementations provide.\nabstract interface class Catalogue {\n  List<Product> get items;\n\n  /// The product with [id], or null.\n  Product? find(int id);\n\n  /// Replaces the first product whose id matches [product].\n  void replace(Product product);\n\n  void add(Product product);\n}\n"
+  },
+  {
+   "path": "lib/break_even/variants.dart",
+   "sha256": "bb3ff309c70be65d184ee186e632a2c2b4724c5d0865d1b528fb5a8014087b83",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'indexed_catalogue.dart';\nimport 'product.dart';\nimport 'scan_catalogue.dart';\n\nconst String experimentId = 'break-even';\n\nfinal Map<String, Catalogue Function(Iterable<Product>)> variants = {\n  'list-scan': ScanCatalogue.new,\n  'map-index': IndexedCatalogue.new,\n};\n\n/// Shows the price of the product a user looks up.\nclass PriceLookup extends StatefulWidget {\n  const PriceLookup({required this.catalogue, super.key});\n\n  final Catalogue catalogue;\n\n  @override\n  State<PriceLookup> createState() => PriceLookupState();\n}\n\nclass PriceLookupState extends State<PriceLookup> {\n  int? id;\n\n  void lookUp(int value) => setState(() => id = value);\n\n  void reprice(int value, int price) => setState(() {\n        final current = widget.catalogue.find(value);\n        if (current != null) widget.catalogue.replace(Product(value, current.name, price));\n      });\n\n  void add(Product product) => setState(() => widget.catalogue.add(product));\n\n  @override\n  Widget build(BuildContext context) {\n    final product = id == null ? null : widget.catalogue.find(id!);\n    return Column(\n      children: [\n        Text(id == null ? 'Nothing looked up' : product == null ? 'No product $id' : '${product.name}: £${product.price}'),\n        Text('${widget.catalogue.items.length} products'),\n      ],\n    );\n  }\n}\n\nWidget host(Catalogue catalogue, GlobalKey<PriceLookupState> key) =>\n    MaterialApp(home: Scaffold(body: PriceLookup(key: key, catalogue: catalogue)));\n"
+  },
+  {
+   "path": "lib/refactoring/variants.dart",
+   "sha256": "25bbcffaac1ac25cf595e5f3994ec699ea95fcac8b1335f61bc58af9d313be35",
+   "content": "import 'package:flutter/material.dart';\n\nimport '../break_even/indexed_catalogue.dart';\nimport '../break_even/product.dart';\nimport '../break_even/scan_catalogue.dart';\nimport 'first_wins_catalogue.dart';\n\nconst String experimentId = 'refactoring-counterexample';\n\nfinal Map<String, Catalogue Function(Iterable<Product>)> variants = {\n  'list-scan': ScanCatalogue.new,\n  'map-index': IndexedCatalogue.new,\n  'map-index-first-wins': FirstWinsCatalogue.new,\n};\n\n/// Prices shown for the ids a basket refers to, kept in sync with a product\n/// feed that the screen applies one change at a time.\nclass BasketPrices extends StatefulWidget {\n  const BasketPrices({required this.catalogue, this.ids = const [1, 2, 3], super.key});\n\n  final Catalogue catalogue;\n  final List<int> ids;\n\n  @override\n  State<BasketPrices> createState() => BasketPricesState();\n}\n\nclass BasketPricesState extends State<BasketPrices> {\n  void add(int id, int price) => setState(() => widget.catalogue.add(Product(id, 'Product $id', price)));\n\n  void replace(int id, int price) => setState(() => widget.catalogue.replace(Product(id, 'Product $id', price)));\n\n  @override\n  Widget build(BuildContext context) {\n    return Column(\n      children: [\n        for (final id in widget.ids)\n          Text(switch (widget.catalogue.find(id)) {\n            null => 'Product $id: unavailable',\n            final product => 'Product $id: £${product.price}',\n          }),\n      ],\n    );\n  }\n}\n\nWidget host(Catalogue catalogue, GlobalKey<BasketPricesState> key) =>\n    MaterialApp(home: Scaffold(body: BasketPrices(key: key, catalogue: catalogue)));\n"
+  },
+  {
+   "path": "test/refactoring_counterexample_test.dart",
+   "sha256": "50f0592b3ccd7cd60a95b170f9bb1f2e93e3e837ae4523e753e886a6a6c5d766",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/refactoring/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// One change from the product feed.\nclass FeedOp {\n  const FeedOp(this.kind, this.id, this.price);\n\n  final String kind;\n  final int id;\n  final int price;\n\n  String get label => kind == 'add'\n      ? 'Feed adds product $id at £$price'\n      : 'Feed reprices product $id to £$price';\n\n  Map<String, Object?> toJson() => {'op': kind, 'id': id, 'price': price, 'label': label};\n\n  void apply(BasketPricesState state) =>\n      kind == 'add' ? state.add(id, price) : state.replace(id, price);\n\n  @override\n  bool operator ==(Object other) =>\n      other is FeedOp && other.kind == kind && other.id == id && other.price == price;\n\n  @override\n  int get hashCode => Object.hash(kind, id, price);\n}\n\nconst alphabet = [\n  FeedOp('add', 1, 10),\n  FeedOp('add', 2, 20),\n  FeedOp('add', 3, 30),\n  FeedOp('add', 1, 15),\n  FeedOp('add', 2, 25),\n  FeedOp('replace', 1, 40),\n  FeedOp('replace', 2, 50),\n  FeedOp('replace', 3, 60),\n];\n\nconst standard = [\n  FeedOp('add', 1, 10),\n  FeedOp('add', 2, 20),\n  FeedOp('replace', 1, 40),\n  FeedOp('add', 3, 30),\n  FeedOp('replace', 3, 60),\n];\n\nFuture<Map<String, Object?>> record(WidgetTester tester, String variant, String workload, List<FeedOp> ops,\n    {Map<String, Object?> extra = const {}}) async {\n  final key = GlobalKey<BasketPricesState>();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: workload,\n    app: host(variants[variant]!(const []), key),\n    interactions: [\n      for (final op in ops)\n        Interaction(op.kind, op.label, (t) async {\n          op.apply(key.currentState!);\n          await t.pump();\n        }, args: {'id': op.id, 'price': op.price}),\n    ],\n    observe: (_) => {'visible': visibleText()},\n    extra: extra,\n  );\n  writeTrace(trace);\n  return trace;\n}\n\n/// Visible text after each operation, or the first error.\nFuture<List<Object>> observeRun(WidgetTester tester, String variant, List<FeedOp> ops) =>\n    guardAsync((asyncErrors) async {\n      final key = GlobalKey<BasketPricesState>();\n      await tester.pumpWidget(host(variants[variant]!(const []), key));\n      final observed = <Object>[];\n      for (final op in ops) {\n        op.apply(key.currentState!);\n        await tester.pump();\n        final errors = [...takeErrors(tester), ...asyncErrors.drain()];\n        observed.add(errors.isEmpty ? visibleText().join(' | ') : 'error: ${errors.first}');\n      }\n      await tester.pumpWidget(const SizedBox.shrink());\n      takeErrors(tester);\n      return observed;\n    });\n\n/// The first step at which [variant] differs from the baseline, described\n/// without step numbers so that minimisation preserves the kind of failure.\nFuture<String?> divergence(WidgetTester tester, String variant, List<FeedOp> ops) async {\n  final expected = await observeRun(tester, 'list-scan', ops);\n  final actual = await observeRun(tester, variant, ops);\n  for (var i = 0; i < ops.length; i++) {\n    if (expected[i] != actual[i]) return 'visible-output';\n  }\n  return null;\n}\n\nString regressionTest(List<FeedOp> ops, List<Object> expected, int seed) {\n  final steps = StringBuffer();\n  for (var i = 0; i < ops.length; i++) {\n    final op = ops[i];\n    steps\n      ..writeln('    // ${op.label}')\n      ..writeln(\"    state.${op.kind == 'add' ? 'add' : 'replace'}(${op.id}, ${op.price});\")\n      ..writeln('    await tester.pump();')\n      ..writeln(\"    expect(visibleText().join(' | '), ${_dartString(expected[i] as String)});\");\n  }\n  return '''\n// Generated by the Flutter What-If Engine from a minimised counterexample\n// (search seed $seed). Expected values are what the original list scan shows.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/refactoring/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'list-scan');\n\nvoid main() {\n  testWidgets('basket prices match the original lookup for duplicated ids', (tester) async {\n    final key = GlobalKey<BasketPricesState>();\n    await tester.pumpWidget(host(variants[variant]!(const []), key));\n    final state = key.currentState!;\n${steps.toString().trimRight()}\n  });\n}\n''';\n}\n\nString _dartString(String value) =>\n    \"'${value.replaceAll(r'\\', r'\\\\').replaceAll(\"'\", r\"\\'\").replaceAll(r'$', r'\\$')}'\";\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      await record(tester, variant, 'standard', standard);\n    });\n  }\n\n  testWidgets('[claim:map-literal-keeps-last-duplicate] a Map built from a '\n      'list keeps the last product for a duplicated id', (tester) async {\n    const duplicate = [FeedOp('add', 1, 10), FeedOp('add', 1, 15)];\n    expect(await divergence(tester, 'map-index', duplicate), 'visible-output');\n    final run = await observeRun(tester, 'map-index', duplicate);\n    expect(run.last, contains('Product 1: £15'));\n  });\n\n  testWidgets('[claim:first-wins-index-matches-scan] putIfAbsent keeps the '\n      'first product, as firstWhere does', (tester) async {\n    const duplicate = [FeedOp('add', 1, 10), FeedOp('add', 1, 15)];\n    expect(await divergence(tester, 'map-index-first-wins', duplicate), isNull);\n  });\n\n  testWidgets('[search] seeded counterexample search and minimisation', (tester) async {\n    const seed = 6;\n    const budget = 300;\n    const target = 'map-index';\n    List<FeedOp> generate(SeededRandom random) =>\n        [for (var i = 0, n = 4 + random.nextInt(9); i < n; i++) random.pick(alphabet)];\n    final result = await searchCounterexample<FeedOp>(\n      seed: seed,\n      budget: budget,\n      generate: generate,\n      boundary: const [[], standard],\n      diverges: (ops) => divergence(tester, target, ops),\n    );\n    expect(result.found, isTrue);\n    final minimal = result.minimal!.sequence;\n    final expected = await observeRun(tester, 'list-scan', minimal);\n    final expectations = <String, String>{\n      for (final variant in variants.keys)\n        variant: await divergence(tester, variant, minimal) == null ? 'pass' : 'fail',\n    };\n    final others = <Map<String, Object?>>[];\n    for (final variant in variants.keys.where((v) => v != target && v != 'list-scan')) {\n      final other = await searchCounterexample<FeedOp>(\n        seed: seed,\n        budget: budget,\n        generate: generate,\n        boundary: const [[], standard],\n        diverges: (ops) => divergence(tester, variant, ops),\n        minimiseBudget: 0,\n      );\n      others.add({'variant': variant, 'explored': other.explored, 'found': other.found, if (other.found) 'failure': other.failure});\n    }\n    writeArtifact(experimentId, 'counterexample', {\n      'seed': seed,\n      'budget': budget,\n      'explored': result.explored,\n      'found': true,\n      'variant': target,\n      'contract': result.failure,\n      'failure': result.failure,\n      'original': [for (final op in result.original!) op.toJson()],\n      'minimal': {\n        'sequence': [for (final op in minimal) op.toJson()],\n        'tests': result.minimal!.tests,\n        'oneMinimal': result.minimal!.oneMinimal,\n      },\n      'expectations': expectations,\n      'others': others,\n      'generator': 'Between 4 and 12 feed changes drawn uniformly from: ${alphabet.map((op) => op.label).join('; ')}.',\n    });\n    writeArtifact(experimentId, 'regression--refactoring-counterexample', {\n      'source': regressionTest(minimal, expected, seed),\n      'expectations': expectations,\n    });\n    for (final variant in variants.keys) {\n      await record(tester, variant, 'counterexample', minimal, extra: {'seed': seed});\n    }\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "list-scan": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "map-index": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       },
+       "map-index-first-wins": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "list-scan": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "map-index": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "map-index-first-wins": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       }
+      }
+     }
+    ],
+    "measures": {},
+    "divergence": {
+     "map-index": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     },
+     "map-index-first-wins": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "list-scan",
+     "map-index",
+     "map-index-first-wins"
+    ]
+   },
+   "counterexample": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "list-scan": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "map-index": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 1 of 3 compared steps; first at step 2.",
+        "compared": 3,
+        "mismatches": [
+         {
+          "step": 2,
+          "stepId": "add",
+          "expected": [
+           "Product 1: £15",
+           "Product 2: unavailable",
+           "Product 3: unavailable"
+          ],
+          "actual": [
+           "Product 1: £10",
+           "Product 2: unavailable",
+           "Product 3: unavailable"
+          ]
+         }
+        ]
+       },
+       "map-index-first-wins": {
+        "status": "passed",
+        "detail": "Matched the baseline at 3 of 3 compared steps.",
+        "compared": 3
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "list-scan": {
+        "status": "passed",
+        "detail": "No framework errors in 4 steps."
+       },
+       "map-index": {
+        "status": "passed",
+        "detail": "No framework errors in 4 steps."
+       },
+       "map-index-first-wins": {
+        "status": "passed",
+        "detail": "No framework errors in 4 steps."
+       }
+      }
+     }
+    ],
+    "measures": {},
+    "divergence": {
+     "map-index": {
+      "observable": {
+       "step": 2,
+       "stepId": "add",
+       "key": "visible",
+       "expected": [
+        "Product 1: £15",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ],
+       "actual": [
+        "Product 1: £10",
+        "Product 2: unavailable",
+        "Product 3: unavailable"
+       ]
+      },
+      "internal": null,
+      "alignment": "complete"
+     },
+     "map-index-first-wins": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "list-scan",
+     "map-index",
+     "map-index-first-wins"
+    ]
+   }
+  },
+  "combined": [
+   {
+    "id": "visible-output",
+    "results": {
+     "list-scan": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "map-index": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 1 of 3 compared steps; first at step 2.",
+      "compared": 3,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add",
+        "expected": [
+         "Product 1: £15",
+         "Product 2: unavailable",
+         "Product 3: unavailable"
+        ],
+        "actual": [
+         "Product 1: £10",
+         "Product 2: unavailable",
+         "Product 3: unavailable"
+        ]
+       }
+      ],
+      "workload": "counterexample"
+     },
+     "map-index-first-wins": {
+      "status": "passed",
+      "detail": "Matched the baseline at 6 of 6 compared steps.",
+      "compared": 6,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "list-scan": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "map-index": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "map-index-first-wins": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
+  "claims": {
+   "map-literal-keeps-last-duplicate": {
+    "status": "passed",
+    "test": "[claim:map-literal-keeps-last-duplicate] a Map built from a list keeps the last product for a duplicated id"
+   },
+   "first-wins-index-matches-scan": {
+    "status": "passed",
+    "test": "[claim:first-wins-index-matches-scan] putIfAbsent keeps the first product, as firstWhere does"
+   }
+  },
+  "graph": [
+   {
+    "from": "feed",
+    "to": "duplicate",
+    "label": "The feed does not enforce unique ids",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "duplicate",
+    "to": "lookup",
+    "label": "firstWhere returns the first match",
+    "evidence": "documented",
+    "variants": [
+     "list-scan"
+    ],
+    "source": "https://api.dart.dev/dart-core/Iterable/firstWhere.html",
+    "support": "documented",
+    "note": "Supported by framework or package documentation, not by this run."
+   },
+   {
+    "from": "duplicate",
+    "to": "lookup",
+    "label": "A map literal keeps the last value for a repeated key",
+    "evidence": "test",
+    "claim": "map-literal-keeps-last-duplicate",
+    "variants": [
+     "map-index"
+    ],
+    "source": "https://dart.dev/language/collections#maps",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:map-literal-keeps-last-duplicate] a Map built from a list keeps the last product for a duplicated id"
+   },
+   {
+    "from": "duplicate",
+    "to": "lookup",
+    "label": "putIfAbsent keeps the first value",
+    "evidence": "test",
+    "claim": "first-wins-index-matches-scan",
+    "variants": [
+     "map-index-first-wins"
+    ],
+    "source": "https://api.dart.dev/dart-core/Map/putIfAbsent.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:first-wins-index-matches-scan] putIfAbsent keeps the first product, as firstWhere does"
+   },
+   {
+    "from": "lookup",
+    "to": "price",
+    "label": "The last-wins index shows the later price",
+    "evidence": "observed",
+    "variants": [
+     "map-index"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "feed",
+    "to": "duplicate",
+    "label": "Production feeds contain duplicate ids",
+    "evidence": "unresolved",
+    "needed": "A sample of real feed data, or the feed's specification, stating whether ids can repeat.",
+    "support": "unresolved",
+    "note": "A sample of real feed data, or the feed's specification, stating whether ids can repeat."
+   }
+  ],
+  "outcomes": {
+   "list-scan": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "map-index": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Essential contract failed (workload “counterexample”): “The basket shows the same prices as the original after every feed change”. Differed from the baseline at 1 of 3 compared steps; first at step 2."
+    ]
+   },
+   "map-index-first-wins": {
+    "class": "inconclusive",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "No primary measure was declared, so behaviour matched but no benefit is claimed."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "inconclusive",
+   "viable": [],
+   "text": "First-wins index matched the original in every executed workload, but no measure of benefit was declared, so this experiment does not show that adopting it is worthwhile. The other alternatives broke an essential contract or brought no improvement."
+  }
+ }
+}

@@ -1,0 +1,108 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "refactoring-counterexample",
+  "laboratory": 6,
+  "title": "Refactoring Counterexample What-If",
+  "question": "Can I replace the firstWhere lookup with a Map index without changing what the basket shows?",
+  "summary": "The basket shows prices for the products it refers to, looked up in a catalogue fed by an external product feed. Swapping the linear lookup for a Map index passes the hand-written workload. A seeded search over feed sequences then looks for any sequence that makes the two disagree, shrinks it, and turns it into a regression test.",
+  "mode": "regression-investigation",
+  "levels": {
+    "beginner": "If the feed ever lists the same product twice, the old code shows the first entry and a lookup table built the obvious way keeps the last one. The search tries many feed sequences until it finds one that shows the difference, then cuts it down to the two steps that matter.",
+    "developer": "A collection-for map literal ({for (p in items) p.id: p}) overwrites earlier entries, so duplicate ids resolve to the last product, while firstWhere returns the first. The refactoring is only equivalent if ids are unique — an invariant the feed does not enforce. putIfAbsent preserves first-wins semantics.",
+    "internals": "Map literal entries are inserted in order with []= semantics, so a later key replaces the earlier value while keeping the original insertion position. The search draws seeded feed sequences, compares each step's visible text with the baseline's, and applies ddmin to the first diverging sequence, keeping only reductions that reproduce the same failure kind."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Replacing the list scan with a Map index changes no visible price for any sequence of feed changes.",
+    "intervention": "Replace the scan in find with a lazily rebuilt Map index.",
+    "expected": "No feed sequence within the search budget makes the basket differ from the original.",
+    "independent": ["The lookup implementation"],
+    "dependent": ["The prices shown after every feed change"],
+    "controlled": ["The same BasketPrices widget and feed sequences", "Flutter 3.50.2 and Dart 3.14.2", "Seeded generation with a fixed alphabet of eight feed changes"],
+    "constraints": ["The basket must show exactly what the original shows"],
+    "confounders": ["Whether real feeds ever contain duplicate ids is outside this experiment; the search shows that the behaviour differs if they do"],
+    "acceptance": ["No counterexample within the search budget", "The standard workload matches the baseline"],
+    "falsification": ["Any feed sequence makes a visible price differ from the baseline"],
+    "assumptions": ["The feed is applied one change at a time"]
+  },
+  "baseline": "list-scan",
+  "variants": [
+    { "id": "list-scan", "label": "firstWhere scan", "summary": "The original code. find returns the first product with the id.", "files": ["lib/break_even/scan_catalogue.dart"], "variables": 0 },
+    {
+      "id": "map-index", "label": "Map literal index", "summary": "find reads {for (p in items) p.id: p}, rebuilt after each change.",
+      "intervention": "Collection-for map literal", "hypothesis": "Equivalent to the scan.",
+      "files": ["lib/break_even/indexed_catalogue.dart"], "variables": 1, "attribution": "One variable changed: the lookup implementation."
+    },
+    {
+      "id": "map-index-first-wins", "label": "First-wins index", "summary": "As the map index, but built with putIfAbsent so the first product for an id is kept.",
+      "intervention": "index.putIfAbsent(p.id, () => p)", "hypothesis": "Equivalent to the scan, including for duplicates.",
+      "files": ["lib/refactoring/first_wins_catalogue.dart"], "variables": 2,
+      "attribution": "Relative to the map literal index, one variable changed: duplicate handling.",
+      "costs": ["The first-wins rule is implicit; a later reader may “simplify” it back to a map literal."]
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Unique ids",
+      "description": "Three products are added and repriced. No id is repeated.",
+      "interactions": [
+        { "id": "add", "label": "Feed adds product 1 at £10" },
+        { "id": "add", "label": "Feed adds product 2 at £20" },
+        { "id": "replace", "label": "Feed reprices product 1 to £40" },
+        { "id": "add", "label": "Feed adds product 3 at £30" },
+        { "id": "replace", "label": "Feed reprices product 3 to £60" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "The basket shows the same prices as the original after every feed change", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "counterexample": {
+    "variant": "map-index",
+    "contract": "visible-output",
+    "budget": 300,
+    "seed": 6,
+    "alphabet": ["Feed adds product 1, 2 or 3 at a fixed price", "Feed adds product 1 or 2 at a second price", "Feed reprices product 1, 2 or 3"]
+  },
+  "graph": {
+    "nodes": [
+      { "id": "feed", "label": "Product feed", "detail": "May repeat an id", "layer": 0 },
+      { "id": "duplicate", "label": "Duplicate id", "detail": "Two products share an id", "layer": 1 },
+      { "id": "lookup", "label": "Lookup rule", "detail": "Which duplicate find returns", "layer": 2 },
+      { "id": "price", "label": "Price shown", "detail": "What the user sees", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "feed", "to": "duplicate", "label": "The feed does not enforce unique ids", "evidence": "observed" },
+      { "from": "duplicate", "to": "lookup", "label": "firstWhere returns the first match", "evidence": "documented", "variants": ["list-scan"], "source": "https://api.dart.dev/dart-core/Iterable/firstWhere.html" },
+      { "from": "duplicate", "to": "lookup", "label": "A map literal keeps the last value for a repeated key", "evidence": "test", "claim": "map-literal-keeps-last-duplicate", "variants": ["map-index"], "source": "https://dart.dev/language/collections#maps" },
+      { "from": "duplicate", "to": "lookup", "label": "putIfAbsent keeps the first value", "evidence": "test", "claim": "first-wins-index-matches-scan", "variants": ["map-index-first-wins"], "source": "https://api.dart.dev/dart-core/Map/putIfAbsent.html" },
+      { "from": "lookup", "to": "price", "label": "The last-wins index shows the later price", "evidence": "observed", "variants": ["map-index"] },
+      { "from": "feed", "to": "duplicate", "label": "Production feeds contain duplicate ids", "evidence": "unresolved", "needed": "A sample of real feed data, or the feed's specification, stating whether ids can repeat." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Matches the original", "basis": "contracts", "contracts": ["visible-output", "no-framework-errors"] },
+    {
+      "id": "clarity", "label": "Intent visible in code", "basis": "assessment",
+      "assessments": {
+        "list-scan": { "rank": 0, "note": "firstWhere states the rule." },
+        "map-index": { "rank": 2, "note": "Looks equivalent but is not for duplicates." },
+        "map-index-first-wins": { "rank": 1, "note": "putIfAbsent states the rule, if the reader notices it." }
+      }
+    }
+  ],
+  "test": "test/refactoring_counterexample_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "Iterable.firstWhere (Dart API)", "url": "https://api.dart.dev/dart-core/Iterable/firstWhere.html" },
+    { "title": "Map.putIfAbsent (Dart API)", "url": "https://api.dart.dev/dart-core/Map/putIfAbsent.html" },
+    { "title": "Collections: maps (Dart language)", "url": "https://dart.dev/language/collections#maps" },
+    { "title": "Zeller and Hildebrandt, Simplifying and Isolating Failure-Inducing Input (2002)", "url": "https://www.st.cs.uni-saarland.de/papers/tse2002/" }
+  ],
+  "limitations": [
+    "The search explored at most 300 sequences of 4 to 12 changes over three ids. Finding no counterexample for the first-wins index bounds the search; it does not prove equivalence.",
+    "Performance is not measured here; see the break-even laboratory for the cost of rebuilding an index."
+  ]
+}
