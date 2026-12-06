@@ -14,7 +14,8 @@
     "test:dart": "cd flutter-what-if/probe && flutter test && cd ../labs && flutter test && cd ../analysis && dart test",
     "validate": "node flutter-what-if/scripts/validate.mjs --strict flutter-what-if/labs/experiments/*.json flutter-what-if/assets/recorded/*.json",
     "gallery": "node flutter-what-if/scripts/gallery.mjs --out site",
-    "package": "node tools/package.mjs"
+    "package": "node tools/package.mjs",
+    "screenshots": "node tools/screenshots.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"

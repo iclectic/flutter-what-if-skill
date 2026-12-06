@@ -1,0 +1,3 @@
+interface:
+  display_name: "Flutter What-If"
+  short_description: "Compare Flutter implementations with controlled experiments before refactoring"
