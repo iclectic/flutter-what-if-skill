@@ -92,7 +92,7 @@ export function mountReplay(container, ctx) {
     const workloadSelect = workloads.length > 1 ? h('label', { class: 'small muted' }, 'Workload ',
       h('select', { class: 'select', on: { change: event => ctx.set({ workload: event.target.value, step: 0 }) } },
         workloads.map(id => {
-          const option = h('option', { value: id }, experiment.workloads.find(w => w.id === id)?.label ?? id);
+          const option = h('option', { value: id }, ctx.workloadLabel(id));
           option.selected = id === st.workload;
           return option;
         }))) : null;

@@ -22,13 +22,16 @@ export function mountContracts(container, ctx) {
   container.append(h('div', { class: 'section-head' }, h('div', null,
     h('p', { class: 'kicker' }, 'Behavioural contracts'),
     h('h2', { id: 'contracts-title' }, 'What must stay the same'),
-    h('p', null, 'Contracts are checked against every step of the recorded workload, not just the final screen. Two implementations can end on the same screen while differing in intermediate states, side effects or lifecycle.'))));
+    h('p', null, 'Contracts are checked against every step of each recorded workload, not just the final screen. Two implementations can end on the same screen while differing in intermediate states, side effects or lifecycle.'))));
   const card = h('div', { class: 'card card-pad' });
   container.append(card);
 
   function render() {
-    const workload = analysis.workloads[st.workload ?? analysis.primaryWorkload] ?? analysis.workloads[analysis.primaryWorkload];
-    const results = workload?.contracts ?? [];
+    const workloadIds = Object.keys(analysis.workloads);
+    const multiple = workloadIds.length > 1 && analysis.combined;
+    const scope = multiple ? st.contractScope ?? 'all' : analysis.primaryWorkload;
+    const results = scope === 'all' ? analysis.combined : analysis.workloads[scope]?.contracts ?? [];
+    const workloadOf = result => scope === 'all' ? result.workload : scope;
     const selected = st.contractCell;
     const table = h('table', { class: 'contracts' },
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Contract'), experiment.variants.map(variant =>
@@ -48,7 +51,10 @@ export function mountContracts(container, ctx) {
             }));
           }));
       })));
-    const parts = [h('div', { class: 'matrix-wrap' }, table)];
+    const chooser = multiple ? h('div', { class: 'variant-chips', role: 'group', 'aria-label': 'Workloads to judge', style: { 'margin-bottom': '14px' } },
+      [['all', 'All workloads (most severe result)'], ...workloadIds.map(id => [id, ctx.workloadLabel(id)])].map(([id, label]) =>
+        h('button', { class: 'vchip', 'aria-pressed': String(scope === id), on: { click: () => ctx.set({ contractScope: id, contractCell: null }) } }, label))) : null;
+    const parts = [chooser, h('div', { class: 'matrix-wrap' }, table)];
     if (selected) {
       const [contractId, variantId] = selected.split('/');
       const contract = experiment.contracts.find(c => c.id === contractId);
@@ -57,14 +63,14 @@ export function mountContracts(container, ctx) {
         const first = result.mismatches?.[0];
         parts.push(h('div', { class: 'detail-panel', role: 'region', 'aria-label': 'Contract detail' },
           h('h3', null, `${contract.title} — ${ctx.label(variantId)}`),
-          h('p', { class: 'small', style: { 'margin-top': '6px' } }, result.detail),
+          h('p', { class: 'small', style: { 'margin-top': '6px' } }, multiple ? `${ctx.workloadLabel(workloadOf(result))}: ` : '', result.detail),
           result.intended ? h('p', { class: 'small muted' }, 'This variant declares the difference as an intended behavioural change, so it is reported but not counted as a regression.') : null,
           first ? h('div', { class: 'compare' },
             h('div', null, h('p', { class: 'label' }, contract.kind === 'differential' ? `Baseline at step ${first.step}` : `Expected at step ${first.step ?? ''}`), h('pre', null, show(first.expected))),
             h('div', null, h('p', { class: 'label' }, `${ctx.label(variantId)} at step ${first.step}`), h('pre', null, show(first.actual)))) : null,
-          first && Number.isInteger(first.step) && ctx.record.traces?.[st.workload ?? analysis.primaryWorkload] ? h('button', {
+          first && Number.isInteger(first.step) && ctx.record.traces?.[workloadOf(result)] ? h('button', {
             class: 'button', style: { 'margin-top': '12px' },
-            on: { click: () => { ctx.set({ variant: variantId === experiment.baseline ? st.variant : variantId, layout: 'pair', step: first.step }); ctx.goTo('replay'); } },
+            on: { click: () => { ctx.set({ workload: workloadOf(result), variant: variantId === experiment.baseline ? st.variant : variantId, layout: 'pair', step: first.step }); ctx.goTo('replay'); } },
           }, `Replay step ${first.step}`) : null));
       }
     }
@@ -75,5 +81,5 @@ export function mountContracts(container, ctx) {
     fill(card, ...parts);
   }
   render();
-  return { update(keys) { if (keys.some(key => ['contractCell', 'workload'].includes(key))) render(); } };
+  return { update(keys) { if (keys.some(key => ['contractCell', 'contractScope'].includes(key))) render(); } };
 }

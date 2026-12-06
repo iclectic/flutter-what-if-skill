@@ -4299,6 +4299,509 @@
     ]
    }
   },
+  "combined": [
+   {
+    "id": "expansion-follows-structure",
+    "results": {
+     "unkeyed": {
+      "status": "failed",
+      "detail": "Violated at 3 of 3 applicable steps; first at step 2.",
+      "compared": 3,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 4,
+        "stepId": "reverse",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 5,
+        "stepId": "remove-first",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     },
+     "value-key": {
+      "status": "passed",
+      "detail": "Held at all 3 steps where it applied.",
+      "compared": 3,
+      "workload": "standard"
+     },
+     "object-key": {
+      "status": "passed",
+      "detail": "Held at all 3 steps where it applied.",
+      "compared": 3,
+      "workload": "standard"
+     },
+     "unique-key": {
+      "status": "failed",
+      "detail": "Violated at 1 of 3 applicable steps; first at step 2.",
+      "compared": 3,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     },
+     "index-key": {
+      "status": "failed",
+      "detail": "Violated at 3 of 3 applicable steps; first at step 2.",
+      "compared": 3,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 4,
+        "stepId": "reverse",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 5,
+        "stepId": "remove-first",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "expansion-survives-reload",
+    "results": {
+     "unkeyed": {
+      "status": "passed",
+      "detail": "Held at all 1 steps where it applied.",
+      "compared": 1,
+      "workload": "standard"
+     },
+     "value-key": {
+      "status": "passed",
+      "detail": "Held at all 1 steps where it applied.",
+      "compared": 1,
+      "workload": "standard"
+     },
+     "object-key": {
+      "status": "failed",
+      "detail": "Violated at 1 of 1 applicable steps; first at step 3.",
+      "compared": 1,
+      "mismatches": [
+       {
+        "step": 3,
+        "stepId": "refresh",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     },
+     "unique-key": {
+      "status": "passed",
+      "detail": "Held at all 1 steps where it applied.",
+      "compared": 1,
+      "workload": "standard"
+     },
+     "index-key": {
+      "status": "passed",
+      "detail": "Held at all 1 steps where it applied.",
+      "compared": 1,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "visible-output",
+    "results": {
+     "unkeyed": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "value-key": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 3 of 6 compared steps; first at step 2.",
+      "compared": 6,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Details: Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 3,
+        "stepId": "refresh",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Details: Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 5,
+        "stepId": "remove-first",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Buy milk",
+         "Details: Buy milk",
+         "Plan trip"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Details: Write report",
+         "Buy milk",
+         "Plan trip"
+        ]
+       }
+      ],
+      "intended": true,
+      "workload": "standard"
+     },
+     "object-key": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 4 of 6 compared steps; first at step 2.",
+      "compared": 6,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Details: Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 3,
+        "stepId": "refresh",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 4,
+        "stepId": "reverse",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Call Sam",
+         "Write report",
+         "Details: Write report",
+         "Buy milk",
+         "Plan trip"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Call Sam",
+         "Write report",
+         "Buy milk",
+         "Plan trip"
+        ]
+       },
+       {
+        "step": 5,
+        "stepId": "remove-first",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Buy milk",
+         "Details: Buy milk",
+         "Plan trip"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Buy milk",
+         "Plan trip"
+        ]
+       }
+      ],
+      "intended": true,
+      "workload": "standard"
+     },
+     "unique-key": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 4 of 6 compared steps; first at step 2.",
+      "compared": 6,
+      "mismatches": [
+       {
+        "step": 2,
+        "stepId": "add-top",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 3,
+        "stepId": "refresh",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Details: Buy milk",
+         "Write report",
+         "Call Sam"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Plan trip",
+         "Buy milk",
+         "Write report",
+         "Call Sam"
+        ]
+       },
+       {
+        "step": 4,
+        "stepId": "reverse",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Call Sam",
+         "Write report",
+         "Details: Write report",
+         "Buy milk",
+         "Plan trip"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Call Sam",
+         "Write report",
+         "Buy milk",
+         "Plan trip"
+        ]
+       },
+       {
+        "step": 5,
+        "stepId": "remove-first",
+        "expected": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Buy milk",
+         "Details: Buy milk",
+         "Plan trip"
+        ],
+        "actual": [
+         "Add to top",
+         "Refresh",
+         "Reverse",
+         "Remove first",
+         "Write report",
+         "Buy milk",
+         "Plan trip"
+        ]
+       }
+      ],
+      "workload": "standard"
+     },
+     "index-key": {
+      "status": "passed",
+      "detail": "Matched the baseline at 6 of 6 compared steps.",
+      "compared": 6,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "unkeyed": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "value-key": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "object-key": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "unique-key": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "index-key": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "states-disposed",
+    "results": {
+     "unkeyed": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "value-key": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "object-key": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "unique-key": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "index-key": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
   "claims": {
    "position-matching-moves-state": {
     "status": "passed",
@@ -4493,7 +4996,7 @@
    "viable": [
     "value-key"
    ],
-   "text": "The original implementation fails an essential contract that ValueKey(task.id) passes without breaking any other. Weigh the listed trade-offs before adopting it."
+   "text": "The original implementation fails essential contracts that ValueKey(task.id) passes, without breaking any contract the original passes. Weigh the listed trade-offs before adopting it."
   }
  }
 }

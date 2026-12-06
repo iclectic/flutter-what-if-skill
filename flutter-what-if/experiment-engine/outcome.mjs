@@ -5,6 +5,7 @@ export const outcomeLabels = {
   'performance-regression': 'Regression in the measured scope',
   'no-meaningful-improvement': 'No meaningful improvement observed',
   'improvement-with-tradeoffs': 'Improvement with additional trade-offs',
+  'partial-improvement': 'Partial improvement: some baseline failures remain',
   inconclusive: 'Inconclusive evidence',
   'insufficient-environment': 'Insufficient environment capabilities',
   'equivalence-not-established': 'Behavioural equivalence not established',
@@ -44,7 +45,8 @@ export function classifyVariant({ experiment, variant, contracts, comparison, se
   const intended = experiment.contracts.filter(contract => resultOf(contract)?.intended);
   for (const contract of intended) reasons.push(`Intended behavioural change: “${contract.title}” differs from the baseline by design.`);
   if (regressions.length) {
-    for (const contract of regressions) reasons.push(`Essential contract failed: “${contract.title}”. ${resultOf(contract).detail}`);
+    const where = result => result.workload && result.workload !== experiment.workloads[0]?.id ? ` (workload “${result.workload}”)` : '';
+    for (const contract of regressions) reasons.push(`Essential contract failed${where(resultOf(contract))}: “${contract.title}”. ${resultOf(contract).detail}`);
     if (comparison && comparison.value !== comparison.baseline) {
       reasons.push(`${comparison.label} also changed from ${comparison.baseline} to ${comparison.value}. A change in the measure does not offset a broken essential contract.`);
     }
@@ -56,11 +58,19 @@ export function classifyVariant({ experiment, variant, contracts, comparison, se
   }
   for (const contract of fixes) reasons.push(`Fixes a baseline failure: “${contract.title}” fails for the baseline and passes here.`);
   for (const contract of shared) reasons.push(`Still fails, as the baseline does: “${contract.title}”.`);
+  if (fixes.length && shared.length) {
+    reasons.push('No essential contract that the baseline passes was broken, but the variant does not fix every baseline failure.');
+    return { class: 'partial-improvement', reasons };
+  }
   reasons.push(shared.length
     ? 'No essential contract that the baseline passes was broken. A finite workload cannot prove equivalence for all inputs.'
     : 'Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.');
   if (!comparison) {
-    if (fixes.length) return { class: 'verified-improvement', reasons: [...reasons, 'No primary measurement was available; the improvement is behavioural.'] };
+    if (fixes.length) {
+      reasons.push('No primary measurement was available; the improvement is behavioural.');
+      for (const cost of variant.costs ?? []) reasons.push(`Trade-off: ${cost}`);
+      return { class: variant.costs?.length ? 'improvement-with-tradeoffs' : 'verified-improvement', reasons };
+    }
     return { class: 'inconclusive', reasons: [...reasons, 'No primary measurement was available.'] };
   }
   const delta = comparison.value - comparison.baseline;
@@ -106,7 +116,7 @@ export function concludeExperiment(experiment, outcomes) {
   }
   const fixing = viable.filter(variant => outcomes[variant.id].reasons.some(reason => reason.startsWith('Fixes a baseline failure')));
   const text = fixing.length === viable.length
-    ? `The original implementation fails an essential contract that ${listText(viable.map(variant => variant.label))} ${viable.length > 1 ? 'pass' : 'passes'} without breaking any other. Weigh the listed trade-offs before adopting ${viable.length > 1 ? 'one' : 'it'}.`
+    ? `The original implementation fails essential contracts that ${listText(viable.map(variant => variant.label))} ${viable.length > 1 ? 'pass' : 'passes'}, without breaking any contract the original passes. Weigh the listed trade-offs before adopting ${viable.length > 1 ? 'one' : 'it'}.`
     : `${listText(viable.map(variant => variant.label))} preserved the essential contracts and improved the primary measure in the tested scope. Weigh the listed trade-offs against your application's requirements before adopting ${viable.length > 1 ? 'one' : 'it'}.`;
   return { class: 'alternatives-viable', viable: viable.map(variant => variant.id), text };
 }

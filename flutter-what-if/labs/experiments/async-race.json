@@ -1,0 +1,136 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "async-race",
+  "laboratory": 4,
+  "title": "Async Race What-If",
+  "question": "Is adding a mounted check enough to make this search-as-you-type screen safe?",
+  "summary": "A search screen awaits a response for every keystroke and applies it with setState. Closing the screen mid-request raises an error, and a mounted check fixes that. A hand-written workload then passes for every variant — so a seeded search over interaction schedules looks for a sequence that still breaks it.",
+  "mode": "regression-investigation",
+  "levels": {
+    "beginner": "When you type quickly, several searches are in flight at once and the answers can come back in any order. Checking that the screen still exists stops one crash, but an old answer arriving last can still replace the newer one. Only applying the answer to the latest search fixes both.",
+    "developer": "A mounted check prevents setState after dispose but not stale writes: two overlapping requests that complete out of order leave the older query's results on screen. A request token (or cancelling superseded requests) makes only the latest response eligible. The standard workload completes requests in order, so it cannot reveal this; the counterexample search can.",
+    "internals": "Each await suspends onChanged; the continuation runs as a microtask when the Completer completes, in completion order rather than call order. The State object is shared by every suspended call, so the last continuation to run wins. After dispose, setState asserts in debug mode (‘setState() called after dispose()’); the error escapes as an uncaught asynchronous error, which the probe captures through a guarded zone."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Adding `if (!mounted) return;` after the await removes every failure of the search screen.",
+    "intervention": "Guard the setState that applies search results with a mounted check.",
+    "expected": "No framework errors in any schedule, and the results shown always match the query once no request is pending.",
+    "independent": ["The guard applied before results are written"],
+    "dependent": ["Framework errors", "Whether the results shown match the query when the screen is settled", "Requests sent"],
+    "controlled": ["A fake API whose responses complete only when the schedule says so; no network", "Flutter 3.50.2 and Dart 3.14.2", "The same host, result view and schedules for every variant"],
+    "constraints": ["The screen must never show results for a query other than the one in the field once all requests have completed"],
+    "confounders": ["Real networks reorder responses with a probability the fake API does not model; the search explores orders, not their likelihood"],
+    "acceptance": ["No essential contract fails in the standard workload, the close-early workload or any schedule found by the search"],
+    "falsification": ["Any schedule within the search budget makes the screen show stale results or raise an error"],
+    "assumptions": ["Each request completes at most once"]
+  },
+  "baseline": "unprotected",
+  "variants": [
+    { "id": "unprotected", "label": "No guard", "summary": "The original code. Every response is applied when it arrives.", "files": ["lib/async_race/unprotected.dart"], "variables": 0 },
+    {
+      "id": "mounted-guard", "label": "Mounted check", "summary": "Responses are ignored after the screen has been disposed.",
+      "intervention": "if (!mounted) return; after the await", "hypothesis": "Removes the setState-after-dispose error and, supposedly, every other failure.",
+      "files": ["lib/async_race/mounted_guard.dart"], "variables": 1, "attribution": "One variable changed: a mounted check before setState."
+    },
+    {
+      "id": "latest-token", "label": "Latest-request token", "summary": "Only the response to the most recent request is applied, and only while mounted.",
+      "intervention": "Number each request and ignore any response that is not the latest.", "hypothesis": "Also removes stale writes from out-of-order responses.",
+      "files": ["lib/async_race/latest_token.dart"], "variables": 2,
+      "attribution": "Two variables changed relative to the baseline: the mounted check and the request token. Relative to the mounted check alone, only the token differs.",
+      "intendedChanges": ["visible-output"],
+      "costs": ["Superseded requests still run to completion; the token discards their results rather than cancelling them."]
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "In-order responses",
+      "description": "Type, receive the response, type again, receive it, close. The order a developer usually tests by hand.",
+      "interactions": [
+        { "id": "type", "label": "Type “f”" },
+        { "id": "resolve", "label": "Response 1 of the pending requests arrives" },
+        { "id": "type", "label": "Type “fl”" },
+        { "id": "resolve", "label": "Response 1 of the pending requests arrives" },
+        { "id": "close", "label": "Close the search screen" }
+      ]
+    },
+    {
+      "id": "close-early",
+      "label": "Close before the response",
+      "description": "The user closes the screen while a request is in flight.",
+      "interactions": [
+        { "id": "type", "label": "Type “f”" },
+        { "id": "close", "label": "Close the search screen", "milestone": "Screen disposed" },
+        { "id": "resolve", "label": "Response 1 of the pending requests arrives" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "results-match-query", "title": "Settled results are for the query in the field", "description": "Whenever no request is pending and results are shown, they must be for the current query.", "kind": "property", "observation": "resultsMatchQuery", "expect": true, "category": "event-ordering", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework errors, including asynchronous ones", "kind": "no-errors", "category": "error-handling", "essential": true },
+    { "id": "requests-sent", "title": "The same requests are sent as in the baseline", "kind": "differential", "observation": "effects:search.request", "category": "network", "essential": true },
+    { "id": "visible-output", "title": "Visible text matches the baseline after every interaction", "description": "The token variant intends to differ where the baseline shows stale results.", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": false }
+  ],
+  "measures": [
+    { "id": "results-builds", "label": "Result view builds", "description": "ResultsView builds across the workload.", "unit": "builds", "direction": "none", "labels": ["ResultsView"] }
+  ],
+  "counterexample": {
+    "variant": "mounted-guard",
+    "contract": "results-match-query",
+    "budget": 200,
+    "seed": 20261206,
+    "alphabet": ["Type “f”", "Type “fl”", "Type “flu”", "Response 1, 2 or 3 of the pending requests arrives", "Close the search screen"]
+  },
+  "graph": {
+    "nodes": [
+      { "id": "typing", "label": "Overlapping requests", "detail": "Each keystroke starts a request", "layer": 0 },
+      { "id": "order", "label": "Completion order", "detail": "Responses arrive in any order", "layer": 1 },
+      { "id": "dispose", "label": "Screen disposed", "detail": "The user closes the screen", "layer": 1 },
+      { "id": "guard", "label": "Write guard", "detail": "What the continuation checks before setState", "layer": 2 },
+      { "id": "stale", "label": "Stale results", "detail": "An older query's results on screen", "layer": 3 },
+      { "id": "error", "label": "Framework error", "detail": "setState() called after dispose()", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "dispose", "to": "error", "label": "An unguarded continuation calls setState on a disposed State", "evidence": "test", "claim": "set-state-after-dispose-throws", "variants": ["unprotected"], "source": "https://api.flutter.dev/flutter/widgets/State/setState.html" },
+      { "from": "dispose", "to": "guard", "label": "The mounted check stops the write after dispose", "evidence": "test", "claim": "set-state-after-dispose-throws", "variants": ["mounted-guard", "latest-token"], "source": "https://api.flutter.dev/flutter/widgets/State/mounted.html" },
+      { "from": "typing", "to": "order", "label": "Two requests can be pending at once", "evidence": "observed" },
+      { "from": "order", "to": "stale", "label": "The older response arriving last overwrites the newer results", "evidence": "test", "claim": "out-of-order-response-overwrites", "variants": ["unprotected", "mounted-guard"] },
+      { "from": "order", "to": "guard", "label": "The token rejects every response but the latest", "evidence": "test", "claim": "out-of-order-response-overwrites", "variants": ["latest-token"] },
+      { "from": "guard", "to": "stale", "label": "A mounted check alone does not order writes", "evidence": "observed", "variants": ["mounted-guard"] },
+      { "from": "typing", "to": "order", "label": "Real network latency produces these orders in production", "evidence": "hypothetical", "needed": "Field telemetry or a network-shaped load test. The fake API shows that the order is possible, not how often it happens." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness", "basis": "contracts", "contracts": ["results-match-query", "no-framework-errors", "requests-sent"] },
+    {
+      "id": "complexity", "label": "Implementation complexity", "basis": "assessment",
+      "assessments": {
+        "unprotected": { "rank": 0, "note": "No guard." },
+        "mounted-guard": { "rank": 0, "note": "One line." },
+        "latest-token": { "rank": 1, "note": "One field and one comparison." }
+      }
+    },
+    {
+      "id": "wasted-work", "label": "Superseded requests", "basis": "assessment",
+      "assessments": {
+        "unprotected": { "rank": 2, "note": "Run to completion and are applied." },
+        "mounted-guard": { "rank": 2, "note": "Run to completion and may be applied." },
+        "latest-token": { "rank": 2, "note": "Run to completion and are discarded; cancellation or debouncing would avoid them." }
+      }
+    }
+  ],
+  "test": "test/async_race_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "State.mounted (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/State/mounted.html" },
+    { "title": "State.setState (Flutter API)", "url": "https://api.flutter.dev/flutter/widgets/State/setState.html" },
+    { "title": "Asynchronous programming: futures, async, await (Dart)", "url": "https://dart.dev/libraries/async/async-await" },
+    { "title": "Zeller and Hildebrandt, Simplifying and Isolating Failure-Inducing Input (2002)", "url": "https://www.st.cs.uni-saarland.de/papers/tse2002/" }
+  ],
+  "limitations": [
+    "The search explored at most 200 schedules of 3 to 8 operations over three queries. Passing it does not prove that no failing schedule exists.",
+    "Minimisation is 1-minimal: removing any single remaining step makes the failure disappear. Shorter failing schedules may exist.",
+    "Responses come from a fake API; real cancellation, retries and timeouts were not modelled."
+  ]
+}

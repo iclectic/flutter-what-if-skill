@@ -61,6 +61,7 @@ function context(record) {
     color: id => colors[id] ?? 'var(--v0)',
     label: id => experiment.variants.find(variant => variant.id === id)?.label ?? id,
     variant: id => experiment.variants.find(variant => variant.id === id),
+    workloadLabel: id => experiment.workloads.find(workload => workload.id === id)?.label ?? (id === 'counterexample' ? 'Minimised counterexample' : id),
     alternatives: experiment.variants.filter(variant => variant.id !== experiment.baseline),
     set(patch) {
       Object.assign(labState, patch);

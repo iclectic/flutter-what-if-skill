@@ -3276,6 +3276,219 @@
     ]
    }
   },
+  "combined": [
+   {
+    "id": "visible-output",
+    "results": {
+     "parent-set-state": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "child-owned": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 2 of 8 compared steps; first at step 6.",
+      "compared": 8,
+      "mismatches": [
+       {
+        "step": 6,
+        "stepId": "show-progress",
+        "expected": [
+         "Session",
+         "Expand",
+         "• Progress",
+         "Notes",
+         "Pages read: 3",
+         "+1 page",
+         "Started chapter 3",
+         "Bookmarked page 41"
+        ],
+        "actual": [
+         "Session",
+         "Expand",
+         "• Progress",
+         "Notes",
+         "Pages read: 0",
+         "+1 page",
+         "Started chapter 3",
+         "Bookmarked page 41"
+        ]
+       },
+       {
+        "step": 7,
+        "stepId": "add-page",
+        "expected": [
+         "Session",
+         "Expand",
+         "• Progress",
+         "Notes",
+         "Pages read: 4",
+         "+1 page",
+         "Started chapter 3",
+         "Bookmarked page 41"
+        ],
+        "actual": [
+         "Session",
+         "Expand",
+         "• Progress",
+         "Notes",
+         "Pages read: 1",
+         "+1 page",
+         "Started chapter 3",
+         "Bookmarked page 41"
+        ]
+       }
+      ],
+      "workload": "standard"
+     },
+     "parent-notifier": {
+      "status": "passed",
+      "detail": "Matched the baseline at 8 of 8 compared steps.",
+      "compared": 8,
+      "workload": "standard"
+     },
+     "stable-sibling": {
+      "status": "passed",
+      "detail": "Matched the baseline at 8 of 8 compared steps.",
+      "compared": 8,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "progress-matches-actions",
+    "results": {
+     "parent-set-state": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "child-owned": {
+      "status": "failed",
+      "detail": "Violated at 2 of 7 applicable steps; first at step 6.",
+      "compared": 7,
+      "mismatches": [
+       {
+        "step": 6,
+        "stepId": "show-progress",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 7,
+        "stepId": "add-page",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     },
+     "parent-notifier": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "stable-sibling": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "analytics-effects",
+    "results": {
+     "parent-set-state": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "child-owned": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 1 of 8 compared steps; first at step 7.",
+      "compared": 8,
+      "mismatches": [
+       {
+        "step": 7,
+        "stepId": "add-page",
+        "expected": [
+         "analytics.pageAdded {\"total\":4}"
+        ],
+        "actual": [
+         "analytics.pageAdded {\"total\":1}"
+        ]
+       }
+      ],
+      "workload": "standard"
+     },
+     "parent-notifier": {
+      "status": "passed",
+      "detail": "Matched the baseline at 8 of 8 compared steps.",
+      "compared": 8,
+      "workload": "standard"
+     },
+     "stable-sibling": {
+      "status": "passed",
+      "detail": "Matched the baseline at 8 of 8 compared steps.",
+      "compared": 8,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "parent-set-state": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     },
+     "child-owned": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     },
+     "parent-notifier": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     },
+     "stable-sibling": {
+      "status": "passed",
+      "detail": "No framework errors in 9 steps.",
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "states-disposed",
+    "results": {
+     "parent-set-state": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "child-owned": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "parent-notifier": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     },
+     "stable-sibling": {
+      "status": "passed",
+      "detail": "Every instrumented State that was initialised was disposed.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
   "claims": {
    "owner-set-state-schedules-owner": {
     "status": "passed",
@@ -3428,7 +3641,7 @@
      "Essential contract failed: “Visible text matches the baseline after every interaction”. Differed from the baseline at 2 of 8 compared steps; first at step 6.",
      "Essential contract failed: “The page count shown equals the number of taps made”. Violated at 2 of 7 applicable steps; first at step 6.",
      "Essential contract failed: “Analytics events and their totals match the baseline”. Differed from the baseline at 1 of 8 compared steps; first at step 7.",
-     "It changes builds outside the counter during taps from 12 to 0, but a faster or narrower implementation that breaks an essential contract is not an improvement."
+     "Builds outside the counter during taps also changed from 12 to 0. A change in the measure does not offset a broken essential contract."
     ]
    },
    "parent-notifier": {

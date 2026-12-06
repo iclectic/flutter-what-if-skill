@@ -9,8 +9,16 @@ export const canonical = value => JSON.stringify(value, (key, item) =>
 
 export const sameValue = (a, b) => canonical(a) === canonical(b);
 
-/** Read a dotted observation path such as `state.pagesRead`. */
+/**
+ * Read a dotted observation path such as `state.pagesRead`, or
+ * `effects:<name>` for only the effects recorded under that name.
+ */
 export function observation(step, key) {
+  if (key.startsWith('effects:')) {
+    const name = key.slice(8);
+    const effects = step.observations?.effects;
+    return Array.isArray(effects) ? effects.filter(effect => effect === name || effect.startsWith(`${name} `)) : undefined;
+  }
   let value = step.observations;
   for (const part of key.split('.')) {
     if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;

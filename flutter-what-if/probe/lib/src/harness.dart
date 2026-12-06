@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,37 +50,83 @@ Future<Map<String, Object?>> runWorkload(
   );
   Recorder.activate(recorder);
   try {
-    recorder.startStep('mount', 'Mount the screen');
-    await tester.pumpWidget(app);
-    recorder.endStep(_observe(tester, observe));
-    for (final interaction in interactions) {
-      recorder.startStep(interaction.id, interaction.label,
-          args: interaction.args);
-      await interaction.perform(tester);
-      recorder.endStep(_observe(tester, observe));
-    }
-    if (unmountAtEnd) {
-      recorder.startStep('unmount', 'Remove the screen');
-      await tester.pumpWidget(const SizedBox.shrink());
-      recorder.endStep(<String, Object?>{'errors': _errors(tester)});
-    }
+    await guardAsync((asyncErrors) async {
+      List<String> errors() => [...takeErrors(tester), ...asyncErrors.drain()];
+      recorder.startStep('mount', 'Mount the screen');
+      await tester.pumpWidget(app);
+      recorder.endStep({...observe(tester), 'errors': errors()});
+      for (final interaction in interactions) {
+        recorder.startStep(interaction.id, interaction.label,
+            args: interaction.args);
+        await interaction.perform(tester);
+        recorder.endStep({...observe(tester), 'errors': errors()});
+      }
+      if (unmountAtEnd) {
+        recorder.startStep('unmount', 'Remove the screen');
+        await tester.pumpWidget(const SizedBox.shrink());
+        recorder.endStep(<String, Object?>{'errors': errors()});
+      }
+    });
   } finally {
     Recorder.deactivate(recorder);
   }
   return recorder.toJson(extra: extra);
 }
 
-Map<String, Object?> _observe(WidgetTester tester, Observe observe) {
-  final errors = _errors(tester);
-  return <String, Object?>{...observe(tester), 'errors': errors};
+/// Errors raised by asynchronous application code, such as a `setState` after
+/// `dispose` in an awaited callback. They never reach
+/// [WidgetTester.takeException], so [guardAsync] collects them here.
+class AsyncErrors {
+  final List<String> _pending = [];
+
+  void add(Object error) => _pending.add(describeError(error));
+
+  List<String> drain() {
+    final errors = List<String>.of(_pending);
+    _pending.clear();
+    return errors;
+  }
 }
 
-List<String> _errors(WidgetTester tester) {
+/// Runs [body] in a zone that records uncaught asynchronous errors instead of
+/// failing the test, so a variant that throws still produces evidence.
+///
+/// Errors thrown by [body] itself are rethrown.
+Future<T> guardAsync<T>(Future<T> Function(AsyncErrors errors) body) {
+  final errors = AsyncErrors();
+  final result = Completer<T>();
+  Zone.current
+      .fork(
+        specification: ZoneSpecification(
+          handleUncaughtError: (self, parent, zone, error, stack) => errors.add(error),
+        ),
+      )
+      .run(() async {
+    try {
+      result.complete(await body(errors));
+    } catch (error, stack) {
+      result.completeError(error, stack);
+    }
+  });
+  return result.future;
+}
+
+/// First line of an error message with object hash codes removed, so the
+/// same failure is described identically on every run.
+String describeError(Object error) => error
+    .toString()
+    .split('\n')
+    .first
+    .trim()
+    .replaceAll(RegExp(r'#[0-9a-f]{5}\b'), '');
+
+/// Drains every exception the test binding has caught.
+List<String> takeErrors(WidgetTester tester) {
   final errors = <String>[];
   for (Object? error = tester.takeException();
       error != null;
       error = tester.takeException()) {
-    errors.add(error.toString().split('\n').first.trim());
+    errors.add(describeError(error));
   }
   return errors;
 }

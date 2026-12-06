@@ -45,14 +45,36 @@ function comparisonFor(definition, results, baselineId, variantId) {
   };
 }
 
+const severity = { failed: 4, inconclusive: 3, passed: 2, 'not-tested': 1, 'not-applicable': 0 };
+
+/**
+ * Combine contract results across workloads. A variant is judged on every
+ * workload it was executed in, and the most severe status wins, so a failure
+ * found by a counterexample search is not hidden by a passing standard run.
+ */
+export function combineContracts(experiment, workloads) {
+  return experiment.contracts.map(contract => ({
+    id: contract.id,
+    results: Object.fromEntries(experiment.variants.map(variant => {
+      const candidates = Object.entries(workloads)
+        .filter(([, workload]) => workload.executed.includes(variant.id))
+        .map(([id, workload]) => ({ ...workload.contracts.find(c => c.id === contract.id).results[variant.id], workload: id }));
+      if (!candidates.length) return [variant.id, { status: 'inconclusive', detail: 'No trace was recorded for this variant.' }];
+      return [variant.id, candidates.reduce((worst, result) => severity[result.status] > severity[worst.status] ? result : worst)];
+    })),
+  }));
+}
+
 export function analyse(experiment, tracesByWorkload, tests = [], extra = {}) {
   const claims = claimResults(tests);
   const workloads = {};
-  for (const workload of experiment.workloads) {
-    const traces = tracesByWorkload[workload.id] ?? {};
+  const declared = experiment.workloads.map(workload => workload.id);
+  const workloadIds = [...declared, ...Object.keys(tracesByWorkload).filter(id => !declared.includes(id))];
+  for (const workloadId of workloadIds) {
+    const traces = tracesByWorkload[workloadId] ?? {};
     const reference = traces[experiment.baseline];
     const keys = [...new Set(experiment.contracts.filter(c => c.kind === 'differential').map(c => c.observation).concat('errors'))];
-    workloads[workload.id] = {
+    workloads[workloadId] = {
       contracts: evaluateContracts(experiment, traces),
       measures: Object.fromEntries((experiment.measures ?? []).map(definition => [
         definition.id,
@@ -67,6 +89,7 @@ export function analyse(experiment, tracesByWorkload, tests = [], extra = {}) {
   const primaryWorkload = experiment.workloads[0].id;
   const primary = workloads[primaryWorkload];
   const primaryMeasure = (experiment.measures ?? []).find(m => m.primary);
+  const combined = combineContracts(experiment, workloads);
   const outcomes = {};
   for (const variant of experiment.variants) {
     const executed = primary.executed.includes(variant.id);
@@ -78,10 +101,10 @@ export function analyse(experiment, tracesByWorkload, tests = [], extra = {}) {
     });
     const comparison = extra.comparisons?.[variant.id]
       ?? comparisonFor(primaryMeasure, primary.measures[primaryMeasure?.id] ?? {}, experiment.baseline, variant.id);
-    outcomes[variant.id] = classifyVariant({ experiment, variant, contracts: primary.contracts, comparison, secondary, executed });
+    outcomes[variant.id] = classifyVariant({ experiment, variant, contracts: combined, comparison, secondary, executed });
   }
   const graph = experiment.graph
     ? experiment.graph.edges.map(edge => ({ ...edge, ...resolveEdge(edge, claims, primary.executed.length > 0) }))
     : [];
-  return { primaryWorkload, workloads, claims, graph, outcomes, conclusion: concludeExperiment(experiment, outcomes) };
+  return { primaryWorkload, workloads, combined, claims, graph, outcomes, conclusion: concludeExperiment(experiment, outcomes) };
 }

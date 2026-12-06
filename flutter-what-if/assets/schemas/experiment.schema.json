@@ -106,7 +106,7 @@
           "kind": { "enum": ["differential", "property", "no-errors", "lifecycle-balanced"] },
           "category": { "enum": ["visible-output", "state-transition", "interaction", "navigation", "event-ordering", "error-handling", "loading", "state-preservation", "side-effect", "callback", "disposal", "accessibility", "persistence", "network"] },
           "essential": { "type": "boolean" },
-          "observation": { "$ref": "#/$defs/key" },
+          "observation": { "type": "string", "pattern": "^(?:[A-Za-z][A-Za-z0-9_.]{0,63}|effects:[A-Za-z][A-Za-z0-9_.]{0,63})$", "description": "An observation path, or effects:<name> for the effects with that name." },
           "expect": {},
           "steps": { "type": "array", "items": { "$ref": "#/$defs/id" } },
           "appliesTo": { "type": "array", "items": { "$ref": "#/$defs/id" } }

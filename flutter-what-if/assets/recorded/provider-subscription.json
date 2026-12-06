@@ -3263,6 +3263,305 @@
     ]
    }
   },
+  "combined": [
+   {
+    "id": "visible-output",
+    "results": {
+     "watch-all": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "select-count": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "select-mutable-list": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 6 of 7 compared steps; first at step 1.",
+      "compared": 7,
+      "mismatches": [
+       {
+        "step": 1,
+        "stepId": "add-item",
+        "expected": [
+         "Cart: 1",
+         "No coupon",
+         "Gift wrap: off",
+         "· Item 1",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "No coupon",
+         "Gift wrap: off",
+         "· Item 1",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       },
+       {
+        "step": 2,
+        "stepId": "add-item",
+        "expected": [
+         "Cart: 2",
+         "No coupon",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "No coupon",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       },
+       {
+        "step": 3,
+        "stepId": "apply-coupon",
+        "expected": [
+         "Cart: 2",
+         "Coupon: SPRING",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "Coupon: SPRING",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       },
+       {
+        "step": 4,
+        "stepId": "add-item",
+        "expected": [
+         "Cart: 3",
+         "Coupon: SPRING",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "· Item 3",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "Coupon: SPRING",
+         "Gift wrap: off",
+         "· Item 1",
+         "· Item 2",
+         "· Item 3",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       },
+       {
+        "step": 5,
+        "stepId": "gift-wrap",
+        "expected": [
+         "Cart: 3",
+         "Coupon: SPRING",
+         "Gift wrap: on",
+         "· Item 1",
+         "· Item 2",
+         "· Item 3",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "Coupon: SPRING",
+         "Gift wrap: on",
+         "· Item 1",
+         "· Item 2",
+         "· Item 3",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       },
+       {
+        "step": 6,
+        "stepId": "remove-item",
+        "expected": [
+         "Cart: 2",
+         "Coupon: SPRING",
+         "Gift wrap: on",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ],
+        "actual": [
+         "Cart: 0",
+         "Coupon: SPRING",
+         "Gift wrap: on",
+         "· Item 1",
+         "· Item 2",
+         "Add item",
+         "Remove item",
+         "Apply coupon",
+         "Gift wrap"
+        ]
+       }
+      ],
+      "workload": "standard"
+     },
+     "select-immutable-list": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "consumer-child": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "badge-matches-cart",
+    "results": {
+     "watch-all": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "select-count": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "select-mutable-list": {
+      "status": "failed",
+      "detail": "Violated at 6 of 7 applicable steps; first at step 1.",
+      "compared": 7,
+      "mismatches": [
+       {
+        "step": 1,
+        "stepId": "add-item",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 2,
+        "stepId": "add-item",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 3,
+        "stepId": "apply-coupon",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 4,
+        "stepId": "add-item",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 5,
+        "stepId": "gift-wrap",
+        "expected": true,
+        "actual": false
+       },
+       {
+        "step": 6,
+        "stepId": "remove-item",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "standard"
+     },
+     "select-immutable-list": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "consumer-child": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "watch-all": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "select-count": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "select-mutable-list": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "select-immutable-list": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "consumer-child": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
   "claims": {
    "watch-rebuilds-on-any-notification": {
     "status": "passed",
@@ -3425,7 +3724,7 @@
     "reasons": [
      "Essential contract failed: “Visible text matches the baseline after every interaction”. Differed from the baseline at 6 of 7 compared steps; first at step 1.",
      "Essential contract failed: “The badge shows the number of items in the cart”. Violated at 6 of 7 applicable steps; first at step 1.",
-     "It changes badge builds on unrelated changes from 4 to 0, but a faster or narrower implementation that breaks an essential contract is not an improvement."
+     "Badge builds on unrelated changes also changed from 4 to 0. A change in the measure does not offset a broken essential contract."
     ]
    },
    "select-immutable-list": {

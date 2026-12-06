@@ -1,0 +1,3762 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "async-race--2026-12-06T23-22-36-559Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "async-race",
+  "laboratory": 4,
+  "title": "Async Race What-If",
+  "question": "Is adding a mounted check enough to make this search-as-you-type screen safe?",
+  "summary": "A search screen awaits a response for every keystroke and applies it with setState. Closing the screen mid-request raises an error, and a mounted check fixes that. A hand-written workload then passes for every variant — so a seeded search over interaction schedules looks for a sequence that still breaks it.",
+  "mode": "regression-investigation",
+  "levels": {
+   "beginner": "When you type quickly, several searches are in flight at once and the answers can come back in any order. Checking that the screen still exists stops one crash, but an old answer arriving last can still replace the newer one. Only applying the answer to the latest search fixes both.",
+   "developer": "A mounted check prevents setState after dispose but not stale writes: two overlapping requests that complete out of order leave the older query's results on screen. A request token (or cancelling superseded requests) makes only the latest response eligible. The standard workload completes requests in order, so it cannot reveal this; the counterexample search can.",
+   "internals": "Each await suspends onChanged; the continuation runs as a microtask when the Completer completes, in completion order rather than call order. The State object is shared by every suspended call, so the last continuation to run wins. After dispose, setState asserts in debug mode (‘setState() called after dispose()’); the error escapes as an uncaught asynchronous error, which the probe captures through a guarded zone."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Adding `if (!mounted) return;` after the await removes every failure of the search screen.",
+   "intervention": "Guard the setState that applies search results with a mounted check.",
+   "expected": "No framework errors in any schedule, and the results shown always match the query once no request is pending.",
+   "independent": [
+    "The guard applied before results are written"
+   ],
+   "dependent": [
+    "Framework errors",
+    "Whether the results shown match the query when the screen is settled",
+    "Requests sent"
+   ],
+   "controlled": [
+    "A fake API whose responses complete only when the schedule says so; no network",
+    "Flutter 3.50.2 and Dart 3.14.2",
+    "The same host, result view and schedules for every variant"
+   ],
+   "constraints": [
+    "The screen must never show results for a query other than the one in the field once all requests have completed"
+   ],
+   "confounders": [
+    "Real networks reorder responses with a probability the fake API does not model; the search explores orders, not their likelihood"
+   ],
+   "acceptance": [
+    "No essential contract fails in the standard workload, the close-early workload or any schedule found by the search"
+   ],
+   "falsification": [
+    "Any schedule within the search budget makes the screen show stale results or raise an error"
+   ],
+   "assumptions": [
+    "Each request completes at most once"
+   ]
+  },
+  "baseline": "unprotected",
+  "variants": [
+   {
+    "id": "unprotected",
+    "label": "No guard",
+    "summary": "The original code. Every response is applied when it arrives.",
+    "files": [
+     "lib/async_race/unprotected.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "mounted-guard",
+    "label": "Mounted check",
+    "summary": "Responses are ignored after the screen has been disposed.",
+    "intervention": "if (!mounted) return; after the await",
+    "hypothesis": "Removes the setState-after-dispose error and, supposedly, every other failure.",
+    "files": [
+     "lib/async_race/mounted_guard.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: a mounted check before setState."
+   },
+   {
+    "id": "latest-token",
+    "label": "Latest-request token",
+    "summary": "Only the response to the most recent request is applied, and only while mounted.",
+    "intervention": "Number each request and ignore any response that is not the latest.",
+    "hypothesis": "Also removes stale writes from out-of-order responses.",
+    "files": [
+     "lib/async_race/latest_token.dart"
+    ],
+    "variables": 2,
+    "attribution": "Two variables changed relative to the baseline: the mounted check and the request token. Relative to the mounted check alone, only the token differs.",
+    "intendedChanges": [
+     "visible-output"
+    ],
+    "costs": [
+     "Superseded requests still run to completion; the token discards their results rather than cancelling them."
+    ]
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "In-order responses",
+    "description": "Type, receive the response, type again, receive it, close. The order a developer usually tests by hand.",
+    "interactions": [
+     {
+      "id": "type",
+      "label": "Type “f”"
+     },
+     {
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives"
+     },
+     {
+      "id": "type",
+      "label": "Type “fl”"
+     },
+     {
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives"
+     },
+     {
+      "id": "close",
+      "label": "Close the search screen"
+     }
+    ]
+   },
+   {
+    "id": "close-early",
+    "label": "Close before the response",
+    "description": "The user closes the screen while a request is in flight.",
+    "interactions": [
+     {
+      "id": "type",
+      "label": "Type “f”"
+     },
+     {
+      "id": "close",
+      "label": "Close the search screen",
+      "milestone": "Screen disposed"
+     },
+     {
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "results-match-query",
+    "title": "Settled results are for the query in the field",
+    "description": "Whenever no request is pending and results are shown, they must be for the current query.",
+    "kind": "property",
+    "observation": "resultsMatchQuery",
+    "expect": true,
+    "category": "event-ordering",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors, including asynchronous ones",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   },
+   {
+    "id": "requests-sent",
+    "title": "The same requests are sent as in the baseline",
+    "kind": "differential",
+    "observation": "effects:search.request",
+    "category": "network",
+    "essential": true
+   },
+   {
+    "id": "visible-output",
+    "title": "Visible text matches the baseline after every interaction",
+    "description": "The token variant intends to differ where the baseline shows stale results.",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": false
+   }
+  ],
+  "measures": [
+   {
+    "id": "results-builds",
+    "label": "Result view builds",
+    "description": "ResultsView builds across the workload.",
+    "unit": "builds",
+    "direction": "none",
+    "labels": [
+     "ResultsView"
+    ]
+   }
+  ],
+  "counterexample": {
+   "variant": "mounted-guard",
+   "contract": "results-match-query",
+   "budget": 200,
+   "seed": 20261206,
+   "alphabet": [
+    "Type “f”",
+    "Type “fl”",
+    "Type “flu”",
+    "Response 1, 2 or 3 of the pending requests arrives",
+    "Close the search screen"
+   ]
+  },
+  "graph": {
+   "nodes": [
+    {
+     "id": "typing",
+     "label": "Overlapping requests",
+     "detail": "Each keystroke starts a request",
+     "layer": 0
+    },
+    {
+     "id": "order",
+     "label": "Completion order",
+     "detail": "Responses arrive in any order",
+     "layer": 1
+    },
+    {
+     "id": "dispose",
+     "label": "Screen disposed",
+     "detail": "The user closes the screen",
+     "layer": 1
+    },
+    {
+     "id": "guard",
+     "label": "Write guard",
+     "detail": "What the continuation checks before setState",
+     "layer": 2
+    },
+    {
+     "id": "stale",
+     "label": "Stale results",
+     "detail": "An older query's results on screen",
+     "layer": 3
+    },
+    {
+     "id": "error",
+     "label": "Framework error",
+     "detail": "setState() called after dispose()",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "dispose",
+     "to": "error",
+     "label": "An unguarded continuation calls setState on a disposed State",
+     "evidence": "test",
+     "claim": "set-state-after-dispose-throws",
+     "variants": [
+      "unprotected"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+    },
+    {
+     "from": "dispose",
+     "to": "guard",
+     "label": "The mounted check stops the write after dispose",
+     "evidence": "test",
+     "claim": "set-state-after-dispose-throws",
+     "variants": [
+      "mounted-guard",
+      "latest-token"
+     ],
+     "source": "https://api.flutter.dev/flutter/widgets/State/mounted.html"
+    },
+    {
+     "from": "typing",
+     "to": "order",
+     "label": "Two requests can be pending at once",
+     "evidence": "observed"
+    },
+    {
+     "from": "order",
+     "to": "stale",
+     "label": "The older response arriving last overwrites the newer results",
+     "evidence": "test",
+     "claim": "out-of-order-response-overwrites",
+     "variants": [
+      "unprotected",
+      "mounted-guard"
+     ]
+    },
+    {
+     "from": "order",
+     "to": "guard",
+     "label": "The token rejects every response but the latest",
+     "evidence": "test",
+     "claim": "out-of-order-response-overwrites",
+     "variants": [
+      "latest-token"
+     ]
+    },
+    {
+     "from": "guard",
+     "to": "stale",
+     "label": "A mounted check alone does not order writes",
+     "evidence": "observed",
+     "variants": [
+      "mounted-guard"
+     ]
+    },
+    {
+     "from": "typing",
+     "to": "order",
+     "label": "Real network latency produces these orders in production",
+     "evidence": "hypothetical",
+     "needed": "Field telemetry or a network-shaped load test. The fake API shows that the order is possible, not how often it happens."
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness",
+    "basis": "contracts",
+    "contracts": [
+     "results-match-query",
+     "no-framework-errors",
+     "requests-sent"
+    ]
+   },
+   {
+    "id": "complexity",
+    "label": "Implementation complexity",
+    "basis": "assessment",
+    "assessments": {
+     "unprotected": {
+      "rank": 0,
+      "note": "No guard."
+     },
+     "mounted-guard": {
+      "rank": 0,
+      "note": "One line."
+     },
+     "latest-token": {
+      "rank": 1,
+      "note": "One field and one comparison."
+     }
+    }
+   },
+   {
+    "id": "wasted-work",
+    "label": "Superseded requests",
+    "basis": "assessment",
+    "assessments": {
+     "unprotected": {
+      "rank": 2,
+      "note": "Run to completion and are applied."
+     },
+     "mounted-guard": {
+      "rank": 2,
+      "note": "Run to completion and may be applied."
+     },
+     "latest-token": {
+      "rank": 2,
+      "note": "Run to completion and are discarded; cancellation or debouncing would avoid them."
+     }
+    }
+   }
+  ],
+  "test": "test/async_race_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "State.mounted (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/State/mounted.html"
+   },
+   {
+    "title": "State.setState (Flutter API)",
+    "url": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+   },
+   {
+    "title": "Asynchronous programming: futures, async, await (Dart)",
+    "url": "https://dart.dev/libraries/async/async-await"
+   },
+   {
+    "title": "Zeller and Hildebrandt, Simplifying and Isolating Failure-Inducing Input (2002)",
+    "url": "https://www.st.cs.uni-saarland.de/papers/tse2002/"
+   }
+  ],
+  "limitations": [
+   "The search explored at most 200 schedules of 3 to 8 operations over three queries. Passing it does not prove that no failing schedule exists.",
+   "Minimisation is 1-minimal: removing any single remaining step makes the failure disappear. Shorter failing schedules may exist.",
+   "Responses come from a fake API; real cancellation, retries and timeouts were not modelled."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-06T23:22:36.559Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.56,
+    0.28,
+    0.15
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab async-race --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/async_race_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 274
+   },
+   {
+    "command": "flutter test test/async_race_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 13411,
+    "timedOut": false
+   },
+   {
+    "command": "flutter test test/generated/regression__async_race_test.dart --dart-define=WHAT_IF_VARIANT=unprotected",
+    "code": 1,
+    "durationMs": 5958
+   },
+   {
+    "command": "flutter test test/generated/regression__async_race_test.dart --dart-define=WHAT_IF_VARIANT=mounted-guard",
+    "code": 1,
+    "durationMs": 5912
+   },
+   {
+    "command": "flutter test test/generated/regression__async_race_test.dart --dart-define=WHAT_IF_VARIANT=latest-token",
+    "code": 0,
+    "durationMs": 5861
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against unprotected",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5572
+   },
+   {
+    "name": "workload close-early runs against unprotected",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5651
+   },
+   {
+    "name": "workload standard runs against mounted-guard",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5732
+   },
+   {
+    "name": "workload close-early runs against mounted-guard",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5785
+   },
+   {
+    "name": "workload standard runs against latest-token",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5845
+   },
+   {
+    "name": "workload close-early runs against latest-token",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5887
+   },
+   {
+    "name": "[claim:set-state-after-dispose-throws] applying a response after the screen closed raises a framework error",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 5962
+   },
+   {
+    "name": "[claim:out-of-order-response-overwrites] a slower response for an older query overwrites the newer results",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6053
+   },
+   {
+    "name": "[search] seeded counterexample search and minimisation",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 12630
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "close-early": {
+   "latest-token": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "latest-token",
+    "workload": "close-early",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "mounted-guard": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "mounted-guard",
+    "workload": "close-early",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "unprotected": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "unprotected",
+    "workload": "close-early",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": [
+        "setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  },
+  "counterexample": {
+   "latest-token": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "latest-token",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 20261206,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “flu”",
+      "args": {
+       "value": "flu"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "flu"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"flu\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: flu",
+        "No results yet"
+       ],
+       "query": "flu",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "No results yet"
+       ],
+       "query": "fl",
+       "shownFor": null,
+       "pending": 2,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 2 of the pending requests arrives",
+      "args": {
+       "value": "1"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "mounted-guard": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "mounted-guard",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 20261206,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “flu”",
+      "args": {
+       "value": "flu"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "flu"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"flu\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: flu",
+        "No results yet"
+       ],
+       "query": "flu",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "No results yet"
+       ],
+       "query": "fl",
+       "shownFor": null,
+       "pending": 2,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 2 of the pending requests arrives",
+      "args": {
+       "value": "1"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 11,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "flu"
+        }
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"flu\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “flu”",
+        "flu · 1",
+        "flu · 2"
+       ],
+       "query": "fl",
+       "shownFor": "flu",
+       "pending": 0,
+       "resultsMatchQuery": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "unprotected": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "unprotected",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "seed": 20261206,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “flu”",
+      "args": {
+       "value": "flu"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "flu"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"flu\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: flu",
+        "No results yet"
+       ],
+       "query": "flu",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "No results yet"
+       ],
+       "query": "fl",
+       "shownFor": null,
+       "pending": 2,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "resolve",
+      "label": "Response 2 of the pending requests arrives",
+      "args": {
+       "value": "1"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 11,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "flu"
+        }
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"flu\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “flu”",
+        "flu · 1",
+        "flu · 2"
+       ],
+       "query": "fl",
+       "shownFor": "flu",
+       "pending": 0,
+       "resultsMatchQuery": false,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  },
+  "standard": {
+   "latest-token": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "latest-token",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "f",
+       "shownFor": "f",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "fl",
+       "shownFor": "f",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 11,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "mounted-guard": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "mounted-guard",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "f",
+       "shownFor": "f",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "fl",
+       "shownFor": "f",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 11,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   },
+   "unprotected": {
+    "schema": "what-if/trace@1",
+    "experiment": "async-race",
+    "variant": "unprotected",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "state": 1
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Close search",
+        "Query: ",
+        "No results yet"
+       ],
+       "query": "",
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 1,
+      "id": "type",
+      "label": "Type “f”",
+      "args": {
+       "value": "f"
+      },
+      "events": [
+       {
+        "seq": 2,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "No results yet"
+       ],
+       "query": "f",
+       "shownFor": null,
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 2,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 5,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "f"
+        }
+       },
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"f\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: f",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "f",
+       "shownFor": "f",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 3,
+      "id": "type",
+      "label": "Type “fl”",
+      "args": {
+       "value": "fl"
+      },
+      "events": [
+       {
+        "seq": 8,
+        "type": "effect",
+        "tUs": 0,
+        "label": "search.request",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "search.request {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “f”",
+        "f · 1",
+        "f · 2"
+       ],
+       "query": "fl",
+       "shownFor": "f",
+       "pending": 1,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 4,
+      "id": "resolve",
+      "label": "Response 1 of the pending requests arrives",
+      "args": {
+       "value": "0"
+      },
+      "events": [
+       {
+        "seq": 11,
+        "type": "effect",
+        "tUs": 0,
+        "label": "results.applied",
+        "detail": {
+         "query": "fl"
+        }
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "SearchScreen",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "state": 1
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "ResultsView",
+        "element": 2,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent"
+       }
+      ],
+      "observations": {
+       "effects": [
+        "results.applied {\"query\":\"fl\"}"
+       ],
+       "visible": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ],
+       "query": "fl",
+       "shownFor": "fl",
+       "pending": 0,
+       "resultsMatchQuery": true,
+       "errors": []
+      }
+     },
+     {
+      "index": 5,
+      "id": "close",
+      "label": "Close the search screen",
+      "args": {
+       "value": ""
+      },
+      "events": [],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Search closed"
+       ],
+       "query": null,
+       "shownFor": null,
+       "pending": 0,
+       "resultsMatchQuery": null,
+       "errors": []
+      }
+     },
+     {
+      "index": 6,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {
+  "counterexample": {
+   "seed": 20261206,
+   "budget": 200,
+   "explored": 33,
+   "found": true,
+   "variant": "mounted-guard",
+   "contract": "results-match-query",
+   "failure": "results-match-query",
+   "original": [
+    {
+     "op": "type",
+     "arg": "flu",
+     "label": "Type “flu”"
+    },
+    {
+     "op": "type",
+     "arg": "fl",
+     "label": "Type “fl”"
+    },
+    {
+     "op": "resolve",
+     "arg": "2",
+     "label": "Response 3 of the pending requests arrives"
+    },
+    {
+     "op": "resolve",
+     "arg": "1",
+     "label": "Response 2 of the pending requests arrives"
+    },
+    {
+     "op": "resolve",
+     "arg": "0",
+     "label": "Response 1 of the pending requests arrives"
+    },
+    {
+     "op": "resolve",
+     "arg": "1",
+     "label": "Response 2 of the pending requests arrives"
+    },
+    {
+     "op": "close",
+     "arg": "",
+     "label": "Close the search screen"
+    },
+    {
+     "op": "resolve",
+     "arg": "1",
+     "label": "Response 2 of the pending requests arrives"
+    }
+   ],
+   "minimal": {
+    "sequence": [
+     {
+      "op": "type",
+      "arg": "flu",
+      "label": "Type “flu”"
+     },
+     {
+      "op": "type",
+      "arg": "fl",
+      "label": "Type “fl”"
+     },
+     {
+      "op": "resolve",
+      "arg": "1",
+      "label": "Response 2 of the pending requests arrives"
+     },
+     {
+      "op": "resolve",
+      "arg": "0",
+      "label": "Response 1 of the pending requests arrives"
+     }
+    ],
+    "tests": 46,
+    "oneMinimal": true
+   },
+   "expectations": {
+    "unprotected": "fail",
+    "mounted-guard": "fail",
+    "latest-token": "pass"
+   },
+   "others": [
+    {
+     "variant": "unprotected",
+     "explored": 3,
+     "found": true,
+     "failure": "no-framework-errors: setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+    },
+    {
+     "variant": "latest-token",
+     "explored": 200,
+     "found": false
+    }
+   ],
+   "generator": "Between 3 and 8 operations drawn uniformly from: Type “f”; Type “fl”; Type “flu”; Response 1 of the pending requests arrives; Response 2 of the pending requests arrives; Response 3 of the pending requests arrives; Close the search screen."
+  },
+  "regression--async-race": {
+   "source": "// Generated by the Flutter What-If Engine from a minimised counterexample\n// (search seed 20261206). It checks that, whenever no request is pending, the\n// results shown are for the query in the field, and that no error is raised.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/async_race/shared.dart';\nimport 'package:what_if_labs/async_race/variants.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'latest-token');\n\nvoid main() {\n  testWidgets('search shows results for the latest query', (tester) async {\n    final api = FakeSearchApi();\n    await tester.pumpWidget(host(api, variants[variant]!));\n\n    Future<void> type(WidgetTester tester, String text) async {\n      final field = find.byKey(const ValueKey('query'));\n      if (field.evaluate().isNotEmpty) await tester.enterText(field, text);\n      await tester.pump();\n    }\n\n    Future<void> resolve(WidgetTester tester, FakeSearchApi api, int index) async {\n      api.resolve(index);\n      await tester.pump();\n    }\n\n    Future<void> close(WidgetTester tester) async {\n      final button = find.byKey(const ValueKey('close'));\n      if (button.evaluate().isNotEmpty) await tester.tap(button);\n      await tester.pump();\n    }\n\n    void check(FakeSearchApi api) {\n      expect(tester.takeException(), isNull);\n      final query = find.textContaining('Query: ');\n      if (query.evaluate().isEmpty || api.pending.isNotEmpty) return;\n      final text = (query.evaluate().single.widget as Text).data!.substring(7);\n      final shown = find.textContaining('Results for');\n      if (shown.evaluate().isEmpty) return;\n      expect((shown.evaluate().single.widget as Text).data, 'Results for “$text”');\n    }\n\n    await type(tester, 'flu'); // Type “flu”\n    check(api);\n    await type(tester, 'fl'); // Type “fl”\n    check(api);\n    await resolve(tester, api, 1); // Response 2 of the pending requests arrives\n    check(api);\n    await resolve(tester, api, 0); // Response 1 of the pending requests arrives\n    check(api);\n  });\n}\n",
+   "expectations": {
+    "unprotected": "fail",
+    "mounted-guard": "fail",
+    "latest-token": "pass"
+   }
+  },
+  "regressionVerification": [
+   {
+    "artifact": "regression--async-race",
+    "file": "test/generated/regression__async_race_test.dart",
+    "variant": "unprotected",
+    "expected": "fail",
+    "actual": "fail",
+    "confirmed": true
+   },
+   {
+    "artifact": "regression--async-race",
+    "file": "test/generated/regression__async_race_test.dart",
+    "variant": "mounted-guard",
+    "expected": "fail",
+    "actual": "fail",
+    "confirmed": true
+   },
+   {
+    "artifact": "regression--async-race",
+    "file": "test/generated/regression__async_race_test.dart",
+    "variant": "latest-token",
+    "expected": "pass",
+    "actual": "pass",
+    "confirmed": true
+   }
+  ]
+ },
+ "sources": [
+  {
+   "path": "lib/async_race/unprotected.dart",
+   "sha256": "3a1f44dd5b48fa5c0b44e255ef8b5f1a5c5f836154680dd33f253e5a1568b25e",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Baseline: every response is applied when it arrives.\nclass SearchScreen extends StatefulWidget {\n  const SearchScreen({required this.api, super.key});\n\n  final FakeSearchApi api;\n\n  @override\n  State<SearchScreen> createState() => _SearchScreenState();\n}\n\nclass _SearchScreenState extends State<SearchScreen> {\n  String query = '';\n  String? shownFor;\n  List<String> results = const [];\n\n  Future<void> onChanged(String value) async {\n    setState(() => query = value);\n    final found = await widget.api.search(value);\n    setState(() {\n      shownFor = value;\n      results = found;\n    });\n    WhatIf.effect('results.applied', {'query': value});\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SearchScreen');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        TextField(key: const ValueKey('query'), onChanged: onChanged),\n        ResultsView(query: query, shownFor: shownFor, results: results),\n      ],\n    );\n  }\n}\n\nWidget screen(FakeSearchApi api) => SearchScreen(api: api);\n"
+  },
+  {
+   "path": "lib/async_race/mounted_guard.dart",
+   "sha256": "1bcc339bf8dae7b458e910195963bd487430ea32584c323dd21a21da15e277d3",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: responses are ignored once the screen has been disposed.\nclass SearchScreen extends StatefulWidget {\n  const SearchScreen({required this.api, super.key});\n\n  final FakeSearchApi api;\n\n  @override\n  State<SearchScreen> createState() => _SearchScreenState();\n}\n\nclass _SearchScreenState extends State<SearchScreen> {\n  String query = '';\n  String? shownFor;\n  List<String> results = const [];\n\n  Future<void> onChanged(String value) async {\n    setState(() => query = value);\n    final found = await widget.api.search(value);\n    if (!mounted) return;\n    setState(() {\n      shownFor = value;\n      results = found;\n    });\n    WhatIf.effect('results.applied', {'query': value});\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SearchScreen');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        TextField(key: const ValueKey('query'), onChanged: onChanged),\n        ResultsView(query: query, shownFor: shownFor, results: results),\n      ],\n    );\n  }\n}\n\nWidget screen(FakeSearchApi api) => SearchScreen(api: api);\n"
+  },
+  {
+   "path": "lib/async_race/latest_token.dart",
+   "sha256": "6d5c44b0447d2e70681b9b6243aa6a848954fb102f7c54820b4dfab333298a0f",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\n/// Alternative: only the response to the latest request is applied, and only\n/// while the screen is mounted.\nclass SearchScreen extends StatefulWidget {\n  const SearchScreen({required this.api, super.key});\n\n  final FakeSearchApi api;\n\n  @override\n  State<SearchScreen> createState() => _SearchScreenState();\n}\n\nclass _SearchScreenState extends State<SearchScreen> {\n  String query = '';\n  String? shownFor;\n  List<String> results = const [];\n  int latest = 0;\n\n  Future<void> onChanged(String value) async {\n    final request = ++latest;\n    setState(() => query = value);\n    final found = await widget.api.search(value);\n    if (!mounted || request != latest) return;\n    setState(() {\n      shownFor = value;\n      results = found;\n    });\n    WhatIf.effect('results.applied', {'query': value});\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'SearchScreen');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        TextField(key: const ValueKey('query'), onChanged: onChanged),\n        ResultsView(query: query, shownFor: shownFor, results: results),\n      ],\n    );\n  }\n}\n\nWidget screen(FakeSearchApi api) => SearchScreen(api: api);\n"
+  },
+  {
+   "path": "lib/async_race/shared.dart",
+   "sha256": "eaafc339671097f343c2e11062ced4da48c497d00d4577f478b481a176565697",
+   "content": "import 'dart:async';\n\nimport 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// A search backend whose responses complete only when the test says so, in\n/// any order. Nothing here touches the network.\nclass FakeSearchApi {\n  final List<({String query, Completer<List<String>> completer})> pending = [];\n\n  Future<List<String>> search(String query) {\n    final completer = Completer<List<String>>();\n    pending.add((query: query, completer: completer));\n    WhatIf.effect('search.request', {'query': query});\n    return completer.future;\n  }\n\n  /// Completes the [index]th oldest pending request. Returns false when there\n  /// is no such request, so generated schedules can contain no-ops.\n  bool resolve(int index) {\n    if (index >= pending.length) return false;\n    final request = pending.removeAt(index);\n    request.completer.complete(['${request.query} · 1', '${request.query} · 2']);\n    return true;\n  }\n}\n\n/// The signature every variant's search screen implements.\ntypedef SearchScreenBuilder = Widget Function(FakeSearchApi api);\n\n/// Hosts the search screen and lets the user close it while requests are in\n/// flight.\nclass SearchHost extends StatefulWidget {\n  const SearchHost({required this.api, required this.screen, super.key});\n\n  final FakeSearchApi api;\n  final SearchScreenBuilder screen;\n\n  @override\n  State<SearchHost> createState() => _SearchHostState();\n}\n\nclass _SearchHostState extends State<SearchHost> {\n  bool open = true;\n\n  @override\n  Widget build(BuildContext context) {\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        if (open) ...[\n          TextButton(\n            key: const ValueKey('close'),\n            onPressed: () => setState(() => open = false),\n            child: const Text('Close search'),\n          ),\n          widget.screen(widget.api),\n        ] else\n          const Text('Search closed'),\n      ],\n    );\n  }\n}\n\n/// Shows the results that the screen last applied.\nclass ResultsView extends StatelessWidget {\n  const ResultsView({required this.query, required this.shownFor, required this.results, super.key});\n\n  final String query;\n  final String? shownFor;\n  final List<String> results;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'ResultsView');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        Text('Query: $query'),\n        Text(shownFor == null ? 'No results yet' : 'Results for “$shownFor”'),\n        for (final result in results) Text(result),\n      ],\n    );\n  }\n}\n"
+  },
+  {
+   "path": "lib/async_race/variants.dart",
+   "sha256": "343a4c4553800b19ed607e130c93d2926cff2ebf9108e762c421bda84511c4e9",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'latest_token.dart' as latest_token;\nimport 'mounted_guard.dart' as mounted_guard;\nimport 'shared.dart';\nimport 'unprotected.dart' as unprotected;\n\nconst String experimentId = 'async-race';\n\nfinal Map<String, SearchScreenBuilder> variants = {\n  'unprotected': unprotected.screen,\n  'mounted-guard': mounted_guard.screen,\n  'latest-token': latest_token.screen,\n};\n\nWidget host(FakeSearchApi api, SearchScreenBuilder screen) =>\n    MaterialApp(home: Scaffold(body: SearchHost(api: api, screen: screen)));\n"
+  },
+  {
+   "path": "test/async_race_test.dart",
+   "sha256": "bc102c04de9d59595084056537929b41ed01ade2f0a9a261333135ef59d4b612",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/async_race/shared.dart';\nimport 'package:what_if_labs/async_race/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// One step of an interaction schedule: typing a query, completing a pending\n/// request, or closing the screen.\nclass Op {\n  const Op(this.kind, [this.arg = '']);\n\n  factory Op.fromJson(Map<String, Object?> json) =>\n      Op(json['op']! as String, json['arg']! as String);\n\n  final String kind;\n  final String arg;\n\n  String get id => switch (kind) {\n        'type' => 'type',\n        'resolve' => 'resolve',\n        _ => 'close',\n      };\n\n  String get label => switch (kind) {\n        'type' => 'Type “$arg”',\n        'resolve' => 'Response ${int.parse(arg) + 1} of the pending requests arrives',\n        _ => 'Close the search screen',\n      };\n\n  Map<String, Object?> toJson() => {'op': kind, 'arg': arg, 'label': label};\n\n  Future<void> perform(WidgetTester tester, FakeSearchApi api) async {\n    switch (kind) {\n      case 'type':\n        final field = find.byKey(const ValueKey('query'));\n        if (field.evaluate().isNotEmpty) await tester.enterText(field, arg);\n      case 'resolve':\n        api.resolve(int.parse(arg));\n      default:\n        final close = find.byKey(const ValueKey('close'));\n        if (close.evaluate().isNotEmpty) await tester.tap(close);\n    }\n    await tester.pump();\n  }\n\n  @override\n  bool operator ==(Object other) => other is Op && other.kind == kind && other.arg == arg;\n\n  @override\n  int get hashCode => Object.hash(kind, arg);\n}\n\nconst alphabet = [\n  Op('type', 'f'),\n  Op('type', 'fl'),\n  Op('type', 'flu'),\n  Op('resolve', '0'),\n  Op('resolve', '1'),\n  Op('resolve', '2'),\n  Op('close'),\n];\n\nMap<String, Object?> observe(FakeSearchApi api) {\n  final visible = visibleText();\n  String? after(String prefix) => visible\n      .where((line) => line.startsWith(prefix))\n      .map((line) => line.substring(prefix.length))\n      .firstOrNull;\n  final query = after('Query: ');\n  final shown = after('Results for “')?.replaceFirst(RegExp('”\\$'), '');\n  final settled = query != null && api.pending.isEmpty && shown != null;\n  return {\n    'visible': visible,\n    'query': query,\n    'shownFor': shown,\n    'pending': api.pending.length,\n    'resultsMatchQuery': settled ? shown == query : null,\n  };\n}\n\nFuture<Map<String, Object?>> record(\n  WidgetTester tester,\n  String variant,\n  String workload,\n  List<Op> ops, {\n  Map<String, Object?> extra = const {},\n}) async {\n  final api = FakeSearchApi();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: workload,\n    app: host(api, variants[variant]!),\n    interactions: [\n      for (final op in ops)\n        Interaction(op.id, op.label, (t) => op.perform(t, api), args: {'value': op.arg}),\n    ],\n    observe: (_) => observe(api),\n    extra: extra,\n  );\n  writeTrace(trace);\n  return trace;\n}\n\n/// Runs [ops] against [variant] without recording and returns the first\n/// essential contract it violates, or null.\nFuture<String?> violation(WidgetTester tester, String variant, List<Op> ops) =>\n    guardAsync((asyncErrors) async {\n      final api = FakeSearchApi();\n      await tester.pumpWidget(host(api, variants[variant]!));\n      String? failure;\n      for (final op in ops) {\n        await op.perform(tester, api);\n        final errors = [...takeErrors(tester), ...asyncErrors.drain()];\n        if (errors.isNotEmpty) failure = 'no-framework-errors: ${errors.first}';\n        if (failure == null && observe(api)['resultsMatchQuery'] == false) {\n          failure = 'results-match-query';\n        }\n        if (failure != null) break;\n      }\n      await tester.pumpWidget(const SizedBox.shrink());\n      takeErrors(tester);\n      asyncErrors.drain();\n      return failure;\n    });\n\nconst standard = [\n  Op('type', 'f'),\n  Op('resolve', '0'),\n  Op('type', 'fl'),\n  Op('resolve', '0'),\n  Op('close'),\n];\n\nconst closeEarly = [Op('type', 'f'), Op('close'), Op('resolve', '0')];\n\nString regressionTest(List<Op> ops, int seed) {\n  final steps = StringBuffer();\n  for (final op in ops) {\n    final call = switch (op.kind) {\n      'type' => \"await type(tester, '${op.arg}');\",\n      'resolve' => 'await resolve(tester, api, ${op.arg});',\n      _ => 'await close(tester);',\n    };\n    steps.writeln('    $call // ${op.label}');\n    steps.writeln('    check(api);');\n  }\n  return '''\n// Generated by the Flutter What-If Engine from a minimised counterexample\n// (search seed $seed). It checks that, whenever no request is pending, the\n// results shown are for the query in the field, and that no error is raised.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/async_race/shared.dart';\nimport 'package:what_if_labs/async_race/variants.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'latest-token');\n\nvoid main() {\n  testWidgets('search shows results for the latest query', (tester) async {\n    final api = FakeSearchApi();\n    await tester.pumpWidget(host(api, variants[variant]!));\n\n    Future<void> type(WidgetTester tester, String text) async {\n      final field = find.byKey(const ValueKey('query'));\n      if (field.evaluate().isNotEmpty) await tester.enterText(field, text);\n      await tester.pump();\n    }\n\n    Future<void> resolve(WidgetTester tester, FakeSearchApi api, int index) async {\n      api.resolve(index);\n      await tester.pump();\n    }\n\n    Future<void> close(WidgetTester tester) async {\n      final button = find.byKey(const ValueKey('close'));\n      if (button.evaluate().isNotEmpty) await tester.tap(button);\n      await tester.pump();\n    }\n\n    void check(FakeSearchApi api) {\n      expect(tester.takeException(), isNull);\n      final query = find.textContaining('Query: ');\n      if (query.evaluate().isEmpty || api.pending.isNotEmpty) return;\n      final text = (query.evaluate().single.widget as Text).data!.substring(7);\n      final shown = find.textContaining('Results for');\n      if (shown.evaluate().isEmpty) return;\n      expect((shown.evaluate().single.widget as Text).data, 'Results for “\\$text”');\n    }\n\n${steps.toString().trimRight()}\n  });\n}\n''';\n}\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      final trace = await record(tester, variant, 'standard', standard);\n      expect((trace['steps']! as List).length, standard.length + 2);\n    });\n    testWidgets('workload close-early runs against $variant', (tester) async {\n      await record(tester, variant, 'close-early', closeEarly);\n    });\n  }\n\n  testWidgets('[claim:set-state-after-dispose-throws] applying a response '\n      'after the screen closed raises a framework error', (tester) async {\n    expect(await violation(tester, 'unprotected', closeEarly), startsWith('no-framework-errors'));\n    expect(await violation(tester, 'mounted-guard', closeEarly), isNull);\n  });\n\n  testWidgets('[claim:out-of-order-response-overwrites] a slower response for '\n      'an older query overwrites the newer results', (tester) async {\n    const reordered = [Op('type', 'f'), Op('type', 'fl'), Op('resolve', '1'), Op('resolve', '0')];\n    expect(await violation(tester, 'mounted-guard', reordered), 'results-match-query');\n    expect(await violation(tester, 'latest-token', reordered), isNull);\n  });\n\n  testWidgets('[search] seeded counterexample search and minimisation', (tester) async {\n    const seed = 20261206;\n    const budget = 200;\n    const target = 'mounted-guard';\n    List<Op> generate(SeededRandom random) =>\n        [for (var i = 0, n = 3 + random.nextInt(6); i < n; i++) random.pick(alphabet)];\n    final result = await searchCounterexample<Op>(\n      seed: seed,\n      budget: budget,\n      generate: generate,\n      boundary: const [[], standard, closeEarly],\n      diverges: (ops) => violation(tester, target, ops),\n    );\n    expect(result.found, isTrue, reason: 'No counterexample within $budget schedules');\n    final minimal = result.minimal!.sequence;\n    final expectations = <String, String>{\n      for (final variant in variants.keys)\n        variant: await violation(tester, variant, minimal) == null ? 'pass' : 'fail',\n    };\n    final others = <Map<String, Object?>>[];\n    for (final variant in variants.keys.where((v) => v != target)) {\n      final other = await searchCounterexample<Op>(\n        seed: seed,\n        budget: budget,\n        generate: generate,\n        boundary: const [[], standard, closeEarly],\n        diverges: (ops) => violation(tester, variant, ops),\n        minimiseBudget: 0,\n      );\n      others.add({'variant': variant, 'explored': other.explored, 'found': other.found, if (other.found) 'failure': other.failure});\n    }\n    writeArtifact(experimentId, 'counterexample', {\n      'seed': seed,\n      'budget': budget,\n      'explored': result.explored,\n      'found': result.found,\n      'variant': target,\n      'contract': result.failure!.split(':').first,\n      'failure': result.failure,\n      'original': [for (final op in result.original!) op.toJson()],\n      'minimal': {\n        'sequence': [for (final op in minimal) op.toJson()],\n        'tests': result.minimal!.tests,\n        'oneMinimal': result.minimal!.oneMinimal,\n      },\n      'expectations': expectations,\n      'others': others,\n      'generator': 'Between 3 and 8 operations drawn uniformly from: ${alphabet.map((op) => op.label).join('; ')}.',\n    });\n    writeArtifact(experimentId, 'regression--async-race', {\n      'source': regressionTest(minimal, seed),\n      'expectations': expectations,\n    });\n    for (final variant in variants.keys) {\n      await record(tester, variant, 'counterexample', minimal, extra: {'seed': seed});\n    }\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "results-match-query",
+      "results": {
+       "unprotected": {
+        "status": "passed",
+        "detail": "Held at all 2 steps where it applied.",
+        "compared": 2
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Held at all 2 steps where it applied.",
+        "compared": 2
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Held at all 2 steps where it applied.",
+        "compared": 2
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "unprotected": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "No framework errors in 7 steps."
+       }
+      }
+     },
+     {
+      "id": "requests-sent",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Matched the baseline at 6 of 6 compared steps.",
+        "compared": 6
+       }
+      }
+     }
+    ],
+    "measures": {
+     "results-builds": {
+      "latest-token": {
+       "value": 5,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 5
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 4
+       }
+      },
+      "mounted-guard": {
+       "value": 5,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 5
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 4
+       }
+      },
+      "unprotected": {
+       "value": 5,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 5
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 4
+       }
+      }
+     }
+    },
+    "divergence": {
+     "mounted-guard": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     },
+     "latest-token": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "latest-token",
+     "mounted-guard",
+     "unprotected"
+    ]
+   },
+   "close-early": {
+    "contracts": [
+     {
+      "id": "results-match-query",
+      "results": {
+       "unprotected": {
+        "status": "not-tested",
+        "detail": "No step exercised this property."
+       },
+       "mounted-guard": {
+        "status": "not-tested",
+        "detail": "No step exercised this property."
+       },
+       "latest-token": {
+        "status": "not-tested",
+        "detail": "No step exercised this property."
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "unprotected": {
+        "status": "failed",
+        "detail": "1 framework error(s) recorded; first at step 3.",
+        "mismatches": [
+         {
+          "step": 3,
+          "stepId": "resolve",
+          "actual": "setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+         }
+        ]
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "No framework errors in 5 steps."
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "No framework errors in 5 steps."
+       }
+      }
+     },
+     {
+      "id": "requests-sent",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 4 of 4 compared steps.",
+        "compared": 4
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Matched the baseline at 4 of 4 compared steps.",
+        "compared": 4
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 4 of 4 compared steps.",
+        "compared": 4
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Matched the baseline at 4 of 4 compared steps.",
+        "compared": 4
+       }
+      }
+     }
+    ],
+    "measures": {
+     "results-builds": {
+      "latest-token": {
+       "value": 2,
+       "perStep": [
+        1,
+        1,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 2
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 1
+       }
+      },
+      "mounted-guard": {
+       "value": 2,
+       "perStep": [
+        1,
+        1,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 2
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 1
+       }
+      },
+      "unprotected": {
+       "value": 2,
+       "perStep": [
+        1,
+        1,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 2
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 1
+       }
+      }
+     }
+    },
+    "divergence": {
+     "mounted-guard": {
+      "observable": {
+       "step": 3,
+       "stepId": "resolve",
+       "key": "errors",
+       "expected": [
+        "setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+       ],
+       "actual": []
+      },
+      "internal": null,
+      "alignment": "complete"
+     },
+     "latest-token": {
+      "observable": {
+       "step": 3,
+       "stepId": "resolve",
+       "key": "errors",
+       "expected": [
+        "setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+       ],
+       "actual": []
+      },
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "latest-token",
+     "mounted-guard",
+     "unprotected"
+    ]
+   },
+   "counterexample": {
+    "contracts": [
+     {
+      "id": "results-match-query",
+      "results": {
+       "unprotected": {
+        "status": "failed",
+        "detail": "Violated at 1 of 1 applicable steps; first at step 4.",
+        "compared": 1,
+        "mismatches": [
+         {
+          "step": 4,
+          "stepId": "resolve",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "mounted-guard": {
+        "status": "failed",
+        "detail": "Violated at 1 of 1 applicable steps; first at step 4.",
+        "compared": 1,
+        "mismatches": [
+         {
+          "step": 4,
+          "stepId": "resolve",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "unprotected": {
+        "status": "passed",
+        "detail": "No framework errors in 6 steps."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "No framework errors in 6 steps."
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "No framework errors in 6 steps."
+       }
+      }
+     },
+     {
+      "id": "requests-sent",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 5 of 5 compared steps.",
+        "compared": 5
+       },
+       "latest-token": {
+        "status": "passed",
+        "detail": "Matched the baseline at 5 of 5 compared steps.",
+        "compared": 5
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "unprotected": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "mounted-guard": {
+        "status": "passed",
+        "detail": "Matched the baseline at 5 of 5 compared steps.",
+        "compared": 5
+       },
+       "latest-token": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 1 of 5 compared steps; first at step 4.",
+        "compared": 5,
+        "mismatches": [
+         {
+          "step": 4,
+          "stepId": "resolve",
+          "expected": [
+           "Close search",
+           "Query: fl",
+           "Results for “flu”",
+           "flu · 1",
+           "flu · 2"
+          ],
+          "actual": [
+           "Close search",
+           "Query: fl",
+           "Results for “fl”",
+           "fl · 1",
+           "fl · 2"
+          ]
+         }
+        ],
+        "intended": true
+       }
+      }
+     }
+    ],
+    "measures": {
+     "results-builds": {
+      "latest-token": {
+       "value": 4,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 4
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 3
+       }
+      },
+      "mounted-guard": {
+       "value": 5,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 5
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 4
+       }
+      },
+      "unprotected": {
+       "value": 5,
+       "perStep": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+       ],
+       "byLabel": {
+        "ResultsView": 5
+       },
+       "byCause": {
+        "initial": 1,
+        "parent": 4
+       }
+      }
+     }
+    },
+    "divergence": {
+     "mounted-guard": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     },
+     "latest-token": {
+      "observable": {
+       "step": 4,
+       "stepId": "resolve",
+       "key": "visible",
+       "expected": [
+        "Close search",
+        "Query: fl",
+        "Results for “flu”",
+        "flu · 1",
+        "flu · 2"
+       ],
+       "actual": [
+        "Close search",
+        "Query: fl",
+        "Results for “fl”",
+        "fl · 1",
+        "fl · 2"
+       ]
+      },
+      "internal": {
+       "step": 4,
+       "stepId": "resolve",
+       "removed": [
+        "SearchScreen · scheduled",
+        "ResultsView · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "latest-token",
+     "mounted-guard",
+     "unprotected"
+    ]
+   }
+  },
+  "combined": [
+   {
+    "id": "results-match-query",
+    "results": {
+     "unprotected": {
+      "status": "failed",
+      "detail": "Violated at 1 of 1 applicable steps; first at step 4.",
+      "compared": 1,
+      "mismatches": [
+       {
+        "step": 4,
+        "stepId": "resolve",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "counterexample"
+     },
+     "mounted-guard": {
+      "status": "failed",
+      "detail": "Violated at 1 of 1 applicable steps; first at step 4.",
+      "compared": 1,
+      "mismatches": [
+       {
+        "step": 4,
+        "stepId": "resolve",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "counterexample"
+     },
+     "latest-token": {
+      "status": "passed",
+      "detail": "Held at all 2 steps where it applied.",
+      "compared": 2,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "unprotected": {
+      "status": "failed",
+      "detail": "1 framework error(s) recorded; first at step 3.",
+      "mismatches": [
+       {
+        "step": 3,
+        "stepId": "resolve",
+        "actual": "setState() called after dispose(): _SearchScreenState(lifecycle state: defunct, not mounted)"
+       }
+      ],
+      "workload": "close-early"
+     },
+     "mounted-guard": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     },
+     "latest-token": {
+      "status": "passed",
+      "detail": "No framework errors in 7 steps.",
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "requests-sent",
+    "results": {
+     "unprotected": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "mounted-guard": {
+      "status": "passed",
+      "detail": "Matched the baseline at 6 of 6 compared steps.",
+      "compared": 6,
+      "workload": "standard"
+     },
+     "latest-token": {
+      "status": "passed",
+      "detail": "Matched the baseline at 6 of 6 compared steps.",
+      "compared": 6,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "visible-output",
+    "results": {
+     "unprotected": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "mounted-guard": {
+      "status": "passed",
+      "detail": "Matched the baseline at 6 of 6 compared steps.",
+      "compared": 6,
+      "workload": "standard"
+     },
+     "latest-token": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 1 of 5 compared steps; first at step 4.",
+      "compared": 5,
+      "mismatches": [
+       {
+        "step": 4,
+        "stepId": "resolve",
+        "expected": [
+         "Close search",
+         "Query: fl",
+         "Results for “flu”",
+         "flu · 1",
+         "flu · 2"
+        ],
+        "actual": [
+         "Close search",
+         "Query: fl",
+         "Results for “fl”",
+         "fl · 1",
+         "fl · 2"
+        ]
+       }
+      ],
+      "intended": true,
+      "workload": "counterexample"
+     }
+    }
+   }
+  ],
+  "claims": {
+   "set-state-after-dispose-throws": {
+    "status": "passed",
+    "test": "[claim:set-state-after-dispose-throws] applying a response after the screen closed raises a framework error"
+   },
+   "out-of-order-response-overwrites": {
+    "status": "passed",
+    "test": "[claim:out-of-order-response-overwrites] a slower response for an older query overwrites the newer results"
+   }
+  },
+  "graph": [
+   {
+    "from": "dispose",
+    "to": "error",
+    "label": "An unguarded continuation calls setState on a disposed State",
+    "evidence": "test",
+    "claim": "set-state-after-dispose-throws",
+    "variants": [
+     "unprotected"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/State/setState.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:set-state-after-dispose-throws] applying a response after the screen closed raises a framework error"
+   },
+   {
+    "from": "dispose",
+    "to": "guard",
+    "label": "The mounted check stops the write after dispose",
+    "evidence": "test",
+    "claim": "set-state-after-dispose-throws",
+    "variants": [
+     "mounted-guard",
+     "latest-token"
+    ],
+    "source": "https://api.flutter.dev/flutter/widgets/State/mounted.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:set-state-after-dispose-throws] applying a response after the screen closed raises a framework error"
+   },
+   {
+    "from": "typing",
+    "to": "order",
+    "label": "Two requests can be pending at once",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "order",
+    "to": "stale",
+    "label": "The older response arriving last overwrites the newer results",
+    "evidence": "test",
+    "claim": "out-of-order-response-overwrites",
+    "variants": [
+     "unprotected",
+     "mounted-guard"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:out-of-order-response-overwrites] a slower response for an older query overwrites the newer results"
+   },
+   {
+    "from": "order",
+    "to": "guard",
+    "label": "The token rejects every response but the latest",
+    "evidence": "test",
+    "claim": "out-of-order-response-overwrites",
+    "variants": [
+     "latest-token"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:out-of-order-response-overwrites] a slower response for an older query overwrites the newer results"
+   },
+   {
+    "from": "guard",
+    "to": "stale",
+    "label": "A mounted check alone does not order writes",
+    "evidence": "observed",
+    "variants": [
+     "mounted-guard"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "typing",
+    "to": "order",
+    "label": "Real network latency produces these orders in production",
+    "evidence": "hypothetical",
+    "needed": "Field telemetry or a network-shaped load test. The fake API shows that the order is possible, not how often it happens.",
+    "support": "hypothetical",
+    "note": "Field telemetry or a network-shaped load test. The fake API shows that the order is possible, not how often it happens."
+   }
+  ],
+  "outcomes": {
+   "unprotected": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "mounted-guard": {
+    "class": "partial-improvement",
+    "reasons": [
+     "Fixes a baseline failure: “No framework errors, including asynchronous ones” fails for the baseline and passes here.",
+     "Still fails, as the baseline does: “Settled results are for the query in the field”.",
+     "No essential contract that the baseline passes was broken, but the variant does not fix every baseline failure."
+    ]
+   },
+   "latest-token": {
+    "class": "improvement-with-tradeoffs",
+    "reasons": [
+     "Intended behavioural change: “Visible text matches the baseline after every interaction” differs from the baseline by design.",
+     "Fixes a baseline failure: “Settled results are for the query in the field” fails for the baseline and passes here.",
+     "Fixes a baseline failure: “No framework errors, including asynchronous ones” fails for the baseline and passes here.",
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "No primary measurement was available; the improvement is behavioural.",
+     "Trade-off: Superseded requests still run to completion; the token discards their results rather than cancelling them."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "alternatives-viable",
+   "viable": [
+    "latest-token"
+   ],
+   "text": "The original implementation fails essential contracts that Latest-request token passes, without breaking any contract the original passes. Weigh the listed trade-offs before adopting it."
+  }
+ }
+}
