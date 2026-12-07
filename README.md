@@ -137,12 +137,12 @@ node scripts/profile-run.mjs --out timeline.json                 # profile-mode 
 ## How results are checked
 
 - 99 Dart tests run the probe, the labs (including 37 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
-- 85 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, architecture decision reports, packaging, typed generators, profile-run honesty and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
-- Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes, reduced motion, body-text contrast of at least 4.5:1, the property-search view, debug-paint labels, and the absence of horizontal overflow at desktop, tablet and mobile widths.
+- 89 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, architecture decision reports, packaging, typed generators, re-run command rewriting, profile-run honesty and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
+- Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes, reduced motion, body-text contrast of at least 4.5:1, the property-search view, debug-paint labels, that changing sizes rewrites the re-run command without touching the recorded chart, a WCAG 2 A/AA axe-core audit of the full tree, and the absence of horizontal overflow at desktop, tablet and mobile widths.
 - `npm run validate` re-checks every recorded record: source hashes, run status, and outcomes recomputed from the observations.
 
 ```sh
-npm install                         # Playwright, only for browser tests and screenshots
+npm install                         # Playwright and axe-core, only for browser tests and screenshots
 npm test                            # Node tests
 npm run test:browser                # needs Chromium (npx playwright install chromium) or CHROME_PATH
 npm run test:dart                   # needs Flutter

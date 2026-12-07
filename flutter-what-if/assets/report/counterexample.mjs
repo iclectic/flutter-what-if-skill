@@ -58,7 +58,7 @@ export function mountCounterexample(container, ctx) {
         h('p', { class: 'label' }, 'Generated regression test'),
         h('p', { class: 'small', style: { 'margin-top': '6px' } }, 'The engine wrote this test from the minimal sequence and ran it against each implementation in the isolated copy.'),
         rows),
-      h('pre', { class: 'code', tabindex: '0', 'aria-label': 'Generated regression test' }, regression.source.replace(/\n$/, '').split('\n').map((line, index) =>
+      h('pre', { class: 'code', role: 'region', tabindex: '0', 'aria-label': 'Generated regression test' }, regression.source.replace(/\n$/, '').split('\n').map((line, index) =>
         h('div', { class: 'ln' }, h('span', { class: 'no' }, String(index + 1)), h('span', { class: 'sign' }), h('span', { class: 'tx' }, highlightDart(line)))))));
   }
   return {};

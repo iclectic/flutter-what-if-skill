@@ -251,8 +251,8 @@ function treeView(step, ctx) {
       const differs = v.length !== b.length;
       return h('td', { class: index === st.step ? 'current' : null, title: `${label}, step ${index}: ${ctx.label(variantId)} ${v.length}, baseline ${b.length}` },
         h('span', { class: 'cell' },
-          differs ? h('i', { class: `ref ${b.length ? `cause-${dominant(b)}` : 'zero'}`, 'aria-label': `baseline ${b.length}` }, String(b.length)) : null,
-          h('i', { class: v.length ? `cause-${dominant(v)}` : 'zero', 'aria-label': `${ctx.label(variantId)} ${v.length}` }, v.length ? String(v.length) : '·')));
+          differs ? h('i', { class: `ref ${b.length ? `cause-${dominant(b)}` : 'zero'}` }, String(b.length)) : null,
+          h('i', { class: v.length ? `cause-${dominant(v)}` : 'zero' }, v.length ? String(v.length) : '·')));
     })));
     fill(matrixCard,
       h('div', { class: 'section-head', style: { 'margin-bottom': '8px' } },

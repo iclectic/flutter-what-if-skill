@@ -3,11 +3,16 @@
 // (`npx playwright install chromium`). Set WHAT_IF_SCREENSHOTS to a directory
 // to also capture every laboratory at three sizes in both themes.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { maliciousRecord, recorded, recordedIds, skillRoot } from '../helpers.mjs';
+
+const require = createRequire(import.meta.url);
+let axeSource;
+try { axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { /* skip below */ }
 
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { /* reported as a skip below */ }
@@ -221,6 +226,53 @@ test('replay shows the recorded element tree for the architecture lab', { skip }
   assert.ok(await page.locator('.tree .tnode').count() > 0);
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+test('changing sizes rewrites the re-run command without changing the recorded chart', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-break-even' });
+  await page.locator('#break-even-rerun-command').waitFor();
+  const before = await page.locator('#break-even-rerun-command').innerText();
+  const operating = await page.locator('.operating').innerText();
+  const chart = await page.locator('#break-even figure.chart').innerHTML();
+  const ids = await page.$$eval('[id]', nodes => nodes.map(node => node.id));
+  assert.equal(new Set(ids).size, ids.length, 'element ids are unique');
+  const sizes = page.locator('#break-even-rerun-command-sizes');
+  await sizes.fill('4, 512');
+  await sizes.dispatchEvent('change');
+  const command = await page.locator('#break-even-rerun-command').innerText();
+  assert.match(command, /node scripts\/run\.mjs --lab break-even --sizes 4,512/);
+  assert.notEqual(command, before);
+  assert.match(await page.locator('#break-even .rerun-card').innerText(), /512 was not measured/);
+  assert.equal(await page.locator('.operating').innerText(), operating);
+  assert.equal(await page.locator('#break-even figure.chart').innerHTML(), chart);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('axe finds no WCAG 2 A or AA violations in each laboratory', { skip: skip || (!axeSource && 'axe-core is not installed (npm install)') }, async () => {
+  const failures = [];
+  for (const theme of ['light', 'dark']) {
+    for (const id of recordedIds) {
+      const { page } = await open(files.all, { hash: `#lab-${id}`, colorScheme: theme });
+      await page.locator('.topbar button[aria-label*="theme" i]').first().evaluate((button, want) => {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        if ((want === 'dark') !== dark) button.click();
+      }, theme);
+      await page.addScriptTag({ content: axeSource });
+      const violations = await page.evaluate(async () => {
+        const results = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });
+        return results.violations.map(violation => ({
+          id: violation.id,
+          impact: violation.impact,
+          help: violation.help,
+          nodes: violation.nodes.map(node => node.target.join(' ')),
+        }));
+      });
+      if (violations.length) failures.push({ lab: id, theme, violations });
+      await page.close();
+    }
+  }
+  assert.deepEqual(failures, []);
 });
 
 test('captures screenshots of every laboratory when requested', { skip: skip || (!process.env.WHAT_IF_SCREENSHOTS && 'WHAT_IF_SCREENSHOTS not set') }, async () => {

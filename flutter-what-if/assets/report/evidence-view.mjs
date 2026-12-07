@@ -2,6 +2,7 @@ import { h, icon, link, copyText, download, formatDate } from '#ui';
 import { supportLabels } from '#graph';
 import { decisionReport } from '#decision';
 import { outcomeLabels } from '#outcome';
+import { mountRerun } from '#rerun-view';
 
 export function mountEvidence(container, ctx) {
   const { record, experiment, analysis } = ctx;
@@ -87,6 +88,8 @@ export function mountEvidence(container, ctx) {
         h('ul', { class: 'tests', style: { 'margin-top': '8px' } }, tests.map(test => h('li', null,
           h('span', { class: test.result === 'success' ? 'ok' : 'bad' }, icon(test.result === 'success' ? 'check' : 'cross', test.result)), h('span', null, test.name))))] : null)));
 
+  const rerun = mountRerun(container, ctx, { id: 'evidence-rerun-command' });
+
   const markdown = decisionReport(record);
   const copyButton = h('button', { class: 'icon-button', 'aria-label': 'Copy architecture decision report', on: { click: () => copyText(markdown, copyButton) } }, icon('copy'));
   container.append(h('div', { class: 'card card-pad', style: { 'margin-top': '16px' } },
@@ -109,5 +112,5 @@ export function mountEvidence(container, ctx) {
       h('ul', { class: 'tests', style: { 'margin-top': '8px' } }, record.sources.map(file => h('li', null, h('span'), h('span', null, h('code', null, file.path), h('br'), h('span', { class: 'hash' }, file.sha256))))),
       run.commands?.length ? [h('p', { class: 'label depth-internals', style: { 'margin-top': '18px' } }, 'Commands executed'),
         h('ul', { class: 'tests depth-internals', style: { 'margin-top': '8px' } }, run.commands.map(c => h('li', null, h('span', { class: c.code === 0 ? 'ok' : 'bad' }, c.code === 0 ? '✓' : '✕'), h('span', { class: 'mono small' }, `${c.command} · exit ${c.code} · ${(c.durationMs / 1000).toFixed(1)} s`))))] : null)));
-  return {};
+  return { update(keys) { rerun.update?.(keys); } };
 }

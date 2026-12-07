@@ -34,7 +34,7 @@ export function mountSource(container, ctx) {
       const declaration = /^\s*class\s+(\w+)/.exec(line);
       if (declaration && highlight.has(declaration[1])) lit.add(index);
     });
-    return h('pre', { class: 'code', tabindex: '0', 'aria-label': 'Source code' }, lines.map((line, index) =>
+    return h('pre', { class: 'code', role: 'region', tabindex: '0', 'aria-label': 'Source code' }, lines.map((line, index) =>
       h('div', { class: `ln${lit.has(index) ? ' hl' : ''}` }, h('span', { class: 'no' }, String(index + 1)), h('span', { class: 'sign' }), h('span', { class: 'tx' }, highlightDart(line)))));
   }
 
@@ -55,7 +55,7 @@ export function mountSource(container, ctx) {
     }
     const added = chunks.flat().filter(l => l.kind === 'added').length;
     const removed = chunks.flat().filter(l => l.kind === 'removed').length;
-    return { view: h('pre', { class: 'code', tabindex: '0', 'aria-label': 'Unified diff' }, rows), added, removed };
+    return { view: h('pre', { class: 'code', role: 'region', tabindex: '0', 'aria-label': 'Unified diff' }, rows), added, removed };
   }
 
   function render() {

@@ -1,4 +1,5 @@
 import { h, fill, s } from '#ui';
+import { mountRerun } from '#rerun-view';
 
 const W = 720;
 const H = 330;
@@ -95,5 +96,11 @@ export function mountBreakEven(container, ctx) {
       h('p', { class: 'small muted depth-internals' }, `Environment: ${bench.environment}`));
   }
   render();
-  return { update(keys) { if (keys.some(key => ['series', 'queryN'].includes(key))) render(); } };
+  const rerun = mountRerun(container, ctx, { id: 'break-even-rerun-command' });
+  return {
+    update(keys) {
+      if (keys.some(key => ['series', 'queryN'].includes(key))) render();
+      rerun.update?.(keys);
+    },
+  };
 }

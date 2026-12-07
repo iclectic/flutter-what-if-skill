@@ -16,7 +16,7 @@ Thank you for helping. The project's value depends on its evidence being trustwo
 You need Node.js 22 or later. For Dart and lab work you need Flutter (3.50.2 is the version the recorded evidence uses).
 
 ```sh
-npm install                                   # Playwright, for browser tests only
+npm install                                   # Playwright and axe-core, for browser tests only
 (cd flutter-what-if/probe && flutter pub get)
 (cd flutter-what-if/labs && flutter pub get)
 (cd flutter-what-if/analysis && dart pub get)

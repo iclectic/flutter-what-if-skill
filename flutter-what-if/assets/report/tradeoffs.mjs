@@ -56,7 +56,7 @@ export function mountTradeoffs(container, ctx) {
         experiment.variants.map(variant => {
           const cell = cells[variant.id];
           return h('td', null,
-            cell.rank !== undefined ? h('span', { class: 'rank', 'aria-label': `rank ${cell.rank} of 4` }, [0, 1, 2, 3].map(i => h('i', { class: i < cell.rank ? 'on' : null }))) : null,
+            cell.rank !== undefined ? h('span', { class: 'rank', role: 'img', 'aria-label': `rank ${cell.rank} of 4` }, [0, 1, 2, 3].map(i => h('i', { class: i < cell.rank ? 'on' : null }))) : null,
             cell.tone ? h('span', { class: `status ${cell.tone}` }, cell.text) : h('span', { class: cell.rank !== undefined ? 'small' : null }, cell.text));
         })))));
     const controls = h('div', { class: 'weights' },

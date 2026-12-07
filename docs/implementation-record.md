@@ -28,7 +28,7 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 | Isolation, fingerprinting of the original, offline dependency resolution, timeouts | `experiment-engine/node/`, `scripts/run.mjs`, `scripts/isolate.mjs`; tests |
 | Experiment scaffolding and patch proposal outside the project | `new-experiment.mjs`, `patch.mjs`; scaffold verified end to end with `flutter test` and `run.mjs`; patches applied with `git apply` in tests |
 | Evidence provenance with seven classes, source hashes and strict re-validation | `validate.mjs --strict`; tamper tests |
-| Offline single-file report: light and dark themes, three depths, replay with play, pause, step and scrub, side-by-side comparison, divergence highlighting, diff and JSON export, reproduction commands, element tree, presentation mode, property-search view | `assets/report/`; browser tests |
+| Offline single-file report: light and dark themes, three depths, replay with play, pause, step and scrub, side-by-side comparison, divergence highlighting, diff and JSON export, reproduction commands, a re-run command builder that does not interpolate, element tree, presentation mode, property-search view | `assets/report/`; browser tests |
 | DevTools Performance import labelled by profile-build flag | `scripts/import-devtools.mjs`; attach without recomputing outcomes; `tests/tools/devtools.test.mjs`; fixture `fixtures/devtools/performance-snapshot.json` |
 | Chrome-format timeline import | `scripts/import-timeline.mjs`; fixture `fixtures/devtools/startup-timeline.json`; empty traces throw instead of inventing frames |
 | Profile-mode capture script | `scripts/profile-run.mjs`; refuses to invent timings when Flutter, a device, the Linux toolchain or Frame events are missing |
@@ -38,6 +38,7 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 | Untrusted content kept inert in reports and the gallery | Security and browser tests with payloads in every field |
 | Responsive layouts without horizontal overflow at 1440, 834 and 390 pixels in both themes | Browser screenshot test |
 | Body-text contrast of at least 4.5:1 in light and dark themes | Browser test against computed `--ink`, `--muted` and `--paper` |
+| Automated accessibility audit of the full report tree | Chromium axe-core run against WCAG 2 A and AA on every recorded laboratory in both themes |
 | Static gallery for GitHub Pages | `scripts/gallery.mjs`; browser test |
 | Packaging: clean folder and deterministic ZIP; compatibility manifest | `tools/package.mjs`; packaging tests |
 | README, contributing guide, changelog, licence, notice, architecture notes and decision records | Repository root and `docs/` |
@@ -47,8 +48,8 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 | Area | What exists | What is missing |
 | --- | --- | --- |
 | Runtime investigation mode | Capability detection, a capture plan, DevTools import, timeline import, `profile-run.mjs`, and a Linux desktop startup capture of a 32-item ListView harness | A profile-mode timeline from a physical device attached to a built-in lab |
-| Interactive workspace | Replay of recorded traces, build matrix, visible output, contracts, graph, source, diff, element tree, presentation mode, architecture decision download, property-search view | Live execution in the browser; changing workload parameters in the report (it gives the command to re-run instead) |
-| Accessibility | Keyboard operation, visible focus, reduced motion, live regions, labelled controls, 4.5:1 body-text contrast, tested in Chromium | Automated accessibility audit of the full tree, screen reader testing |
+| Interactive workspace | Replay of recorded traces, build matrix, visible output, contracts, graph, source, diff, element tree, presentation mode, architecture decision download, property-search view, re-run command builder (sizes, lookups and samples rewrite the command only) | Live execution in the browser; changing sizes does not invent measurements |
+| Accessibility | Keyboard operation, visible focus, reduced motion, live regions, labelled controls, 4.5:1 body-text contrast, axe-core WCAG 2 A/AA audit of the full tree in Chromium | Screen reader testing |
 | Maintenance | Read-only update check, manual maintenance workflow, documented agent workflows | Automated monitoring of agent documentation and the Agent Skills specification |
 | Rendering cost | Widget-test build counts and debug-mode paint counts for const, extraction, RepaintBoundary and ListView.builder | Layout, paint and raster timings in profile mode on a device |
 

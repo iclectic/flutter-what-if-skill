@@ -49,7 +49,7 @@ A break-even point is reported only between two measured sizes, and only when th
 - faster from some size upwards but with parity just below, so the crossing is "at or below" that size;
 - an advantage that comes and goes across sizes.
 
-The engine never extrapolates beyond the measured range or interpolates between points. The report's "ask about a size" input answers an unmeasured size with the command that would measure it.
+The engine never extrapolates beyond the measured range or interpolates between points. The report's "ask about a size" input answers an unmeasured size with the command that would measure it. A separate control rewrites `node scripts/run.mjs --lab … --sizes … --lookups … --samples …` when those fields change; it does not recompute the chart.
 
 ## Reporting
 

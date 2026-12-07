@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Report control that rewrites the recorded `run.mjs` command when sizes, lookups or samples change. Charts, contracts and outcomes stay those of the captured run; unmeasured sizes are named, not estimated.
+- Chromium axe-core audit of the full report tree against WCAG 2 A and AA. `axe-core` is a repository `devDependency`; the skill itself still has no npm packages.
+
+### Fixed
+
+- Report contrast for not-applicable chips, source comments, line numbers and dropped counterexample steps. Rank markers and code views use permitted ARIA roles instead of `aria-label` on generic elements.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
