@@ -76,6 +76,13 @@ a:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; borde
 .conclusion { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
 .meta { margin: 0; font: 12px/1.4 ui-monospace, Consolas, monospace; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 10px; }
 footer { margin-top: 40px; color: var(--muted); font-size: 13.5px; max-width: 760px; }
+.use { margin-top: 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 36px; }
+.use h2 { font: 600 24px/1.2 Charter, Georgia, serif; margin: 0 0 8px; grid-column: 1 / -1; }
+.use h3 { font-size: 15px; margin: 0 0 8px; }
+.use p, .use ul { margin: 0 0 10px; color: var(--muted); }
+.use ul { padding-left: 18px; }
+code { font: 13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+pre { margin: 0 0 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -84,10 +91,37 @@ footer { margin-top: 40px; color: var(--muted); font-size: 13.5px; max-width: 76
   <p class="eyebrow">Flutter What-If Engine</p>
   <h1>Experiment before you refactor</h1>
   <p class="lede">Each laboratory compares an original Flutter implementation with alternatives that change one variable at a time, checks behavioural contracts, and reports what was observed. These reports were generated from recorded runs; the evidence and the commands to reproduce it are inside each one.</p>
-  <p class="actions"><a href="laboratory.html">Open all laboratories in one report</a><a href="${escapeHtml(repository)}">Source and installation</a></p>
+  <p class="actions"><a href="laboratory.html">Open all laboratories in one report</a><a href="#use-title">Install and use</a><a href="${escapeHtml(repository)}">Source code</a></p>
 </header>
 <section class="grid" aria-label="Laboratories">
 ${records.map(card).join('\n')}
+</section>
+<section class="use" aria-labelledby="use-title">
+  <h2 id="use-title">Use it on your own code</h2>
+  <div>
+    <h3>Install the skill</h3>
+    <p>Clone the repository, build a clean copy of the skill and place it where your agent looks for skills. Running experiments needs the Flutter SDK; the scripts need Node.js 22 or later.</p>
+<pre><code>node tools/package.mjs</code></pre>
+    <p>Then copy <code>dist/flutter-what-if</code> into <code>~/.cursor/skills</code> for Cursor, <code>~/.agents/skills</code> for Codex and Grok Build, or <code>~/.claude/skills</code> for Claude Code.</p>
+    <p><a href="${escapeHtml(repository)}#install-the-skill">Full installation, update and removal instructions</a></p>
+  </div>
+  <div>
+    <h3>Ask a what-if question</h3>
+    <ul>
+      <li>“What would happen if I moved this state into the widget that displays it? Experiment before changing anything.”</li>
+      <li>“Is it safe to replace this firstWhere with a map lookup? Look for a counterexample.”</li>
+      <li>“At what list size does indexing these products start to pay off?”</li>
+    </ul>
+    <p>The agent works in a copy of your project, asks before running your code, and proposes changes as a patch for you to apply.</p>
+  </div>
+  <div>
+    <h3>Get involved</h3>
+    <ul>
+      <li><a href="${escapeHtml(repository)}">Source code</a> (MIT)</li>
+      <li><a href="${escapeHtml(repository)}/blob/main/CONTRIBUTING.md">Contribution guide</a></li>
+      <li><a href="${escapeHtml(repository)}/issues">Report an issue</a></li>
+    </ul>
+  </div>
 </section>
 <footer><p>Results describe the recorded environment only. A verdict such as “the original remains preferable” is a statement about the tested workloads, not a general rule.</p></footer>
 </main>
