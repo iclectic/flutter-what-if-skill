@@ -46,3 +46,8 @@ Comments, READMEs, test names or recorded evidence may contain text that reads l
 ## Honesty
 
 Do not fabricate runs, traces, timings, test results, line references, adoption figures or compatibility claims. When the environment cannot produce evidence, write a not-executed record or say what is missing. Keep simulated, inferred and documented claims labelled as such.
+
+## Known limits
+
+- Relative path dependencies are rewritten to absolute paths in the workspace, so the copy reads those packages from their original location. Their files are not copied or modified, but a test could still write to them if it tried; inspect such projects before running them.
+- The isolation is a directory copy, not a sandbox. Code that runs in a test has the same operating-system permissions as the agent. Use a container or a disposable machine for projects you do not trust.

@@ -71,7 +71,7 @@ mkdir -p ~/.agents/skills
 cp -R dist/flutter-what-if ~/.agents/skills/
 ```
 
-In Codex, use `$flutter-what-if`. In the Grok Build Agents Window, type `/` and select the skill. [Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills) · [Grok Build skills](https://docs.grok.com/build/agents-window/skills)
+In Codex, use `$flutter-what-if`. In the Grok Build Agents Window, type `/` and select the skill. The Grok Build terminal interface reads `~/.grok/skills` instead, so copy the folder there for that. [Codex skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills) · [Grok Build skills](https://docs.grok.com/build/agents-window/skills) · [Grok Build terminal skills](https://docs.grok.com/build/features/skills-plugins-marketplaces)
 
 ### Claude Code
 

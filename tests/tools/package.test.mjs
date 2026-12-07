@@ -39,3 +39,10 @@ test('buildPackage writes a folder and a ZIP with the same files', () => {
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('the update check flags only verified components whose version changed', async () => {
+  const { compare } = await import('../../tools/check-updates.mjs');
+  const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'flutter-what-if', 'compatibility.json'), 'utf8'));
+  const rows = compare(manifest, { flutter: '9.0.0', dart: '3.14.2', packages: { provider: '6.1.5+1', analyzer: '14.7.0', flutter_riverpod: '3.5.0', flutter_bloc: '9.1.2' } });
+  assert.deepEqual(rows.filter(row => row.changed).map(row => row.name), ['Flutter']);
+});

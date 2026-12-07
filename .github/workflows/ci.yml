@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Engine, scripts and report
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+      - name: Resolve the analyser's dependencies
+        run: dart pub get
+        working-directory: flutter-what-if/analysis
+      - run: npm ci
+      - run: npm test
+      - run: npm run validate
+      - run: npm run package:check
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          WHAT_IF_SCREENSHOTS="$RUNNER_TEMP/screenshots" npm run test:browser
+      - name: Keep screenshots for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  dart:
+    name: Probe, labs and analyser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+      - name: Probe
+        run: flutter pub get && flutter test
+        working-directory: flutter-what-if/probe
+      - name: Labs
+        run: flutter pub get && flutter test
+        working-directory: flutter-what-if/labs
+      - name: Analyser
+        run: dart pub get && dart test
+        working-directory: flutter-what-if/analysis

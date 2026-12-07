@@ -1,0 +1,51 @@
+# Checks whether newer Flutter or package releases exist than the versions the
+# recorded evidence states, and runs the full test suite on the latest stable
+# Flutter. It only reports, in the job summary: it has read-only permissions,
+# opens no issues or pull requests, and cannot merge, release or change
+# settings. Start it from the Actions tab. To run it on a schedule, a
+# maintainer can add, for example:
+#   schedule:
+#     - cron: '0 6 * * 1'
+name: Maintenance check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node tools/check-updates.mjs >> "$GITHUB_STEP_SUMMARY"
+
+  latest-stable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+      - name: Dart and Flutter tests on the latest stable release
+        run: |
+          flutter --version | head -1 >> "$GITHUB_STEP_SUMMARY"
+          (cd flutter-what-if/probe && flutter pub get && flutter test)
+          (cd flutter-what-if/labs && flutter pub get && flutter test)
+          (cd flutter-what-if/analysis && dart pub get && dart test)
+      - name: Engine checks
+        run: npm ci && npm test && npm run validate
