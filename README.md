@@ -124,7 +124,7 @@ node scripts/report.mjs --evidence /tmp/keys.json --out /tmp/keys.html
 ## How results are checked
 
 - 64 Dart tests run the probe, the labs (including 20 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
-- 55 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
+- 58 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
 - Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes and reduced motion, and the absence of horizontal overflow at desktop, tablet and mobile widths.
 - `npm run validate` re-checks every recorded record: source hashes, run status, and outcomes recomputed from the observations.
 
