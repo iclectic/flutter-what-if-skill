@@ -26,7 +26,9 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 | Experiment scaffolding and patch proposal outside the project | `new-experiment.mjs`, `patch.mjs`; scaffold verified end to end with `flutter test` and `run.mjs`; patches applied with `git apply` in tests |
 | Evidence provenance with seven classes, source hashes and strict re-validation | `validate.mjs --strict`; tamper tests |
 | Offline single-file report: light and dark themes, three depths, replay with play, pause, step and scrub, side-by-side comparison, divergence highlighting, diff and JSON export, reproduction commands, element tree, presentation mode | `assets/report/`; browser tests |
-| DevTools Performance import labelled by profile-build flag | `scripts/import-devtools.mjs`; `tests/tools/devtools.test.mjs`; fixture `fixtures/devtools/performance-snapshot.json` |
+| DevTools Performance import labelled by profile-build flag | `scripts/import-devtools.mjs`; attach without recomputing outcomes; `tests/tools/devtools.test.mjs`; fixture `fixtures/devtools/performance-snapshot.json` |
+| Architecture decision reports | `experiment-engine/decision.mjs`, `scripts/decision-report.mjs`; break-even report is Rejected / original preferable |
+| Runtime capture plans | `scripts/capture-plan.mjs`; does not invent devices or frame times |
 | Untrusted content kept inert in reports and the gallery | Security and browser tests with payloads in every field |
 | Responsive layouts without horizontal overflow at 1440, 834 and 390 pixels in both themes | Browser screenshot test |
 | Static gallery for GitHub Pages | `scripts/gallery.mjs`; browser test |
@@ -37,11 +39,10 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 
 | Area | What exists | What is missing |
 | --- | --- | --- |
-| Runtime investigation mode | Capability detection (including `--devices`), a capture plan, and DevTools snapshot import | Live device or profile-mode capture from this skill; attaching a real user timeline to a lab |
+| Runtime investigation mode | Capability detection, a capture plan, DevTools import and attach | Live `flutter run --profile` from this skill; a real device timeline attached to a built-in lab |
 | Runtime instrumentation | Explicit probe calls in widget tests; parent-linked element trees of instrumented widgets | Automatic instrumentation of user widgets |
-| Interactive workspace | Replay of recorded traces, build matrix, visible output, contracts, graph, source, diff, element tree, presentation mode | Live execution in the browser; changing workload parameters in the report (it gives the command to re-run instead) |
+| Interactive workspace | Replay of recorded traces, build matrix, visible output, contracts, graph, source, diff, element tree, presentation mode, architecture decision download | Live execution in the browser; changing workload parameters in the report (it gives the command to re-run instead) |
 | Accessibility | Keyboard operation, visible focus, reduced motion, live regions, labelled controls, tested in Chromium | Automated accessibility audit, screen reader testing, contrast measurement |
-| Output formats | HTML, JSON definitions, traces, tests, benchmark summaries, regression tests, diffs, patches, SVG graph, presentation mode, DevTools artefact | Architecture decision reports generated for a user's project |
 | Property and metamorphic generators | Invariants and structural relations are checked as property contracts over the declared workloads and the minimised counterexample workload | A general-purpose generator of typed inputs for property-based search |
 | Maintenance | Read-only update check, manual maintenance workflow, documented agent workflows | Automated monitoring of agent documentation and the Agent Skills specification |
 | Rendering cost | Widget-test build counts for const, extraction, RepaintBoundary and ListView.builder | Layout, paint and raster timings in profile mode |

@@ -55,3 +55,5 @@ Other artefacts written under the same directory (any `*.json` that is not a tra
 Written by `scripts/run.mjs`. Top-level fields: `schema`, `id` (`<experiment>--<capture time>`), `experiment`, `run`, `traces` (`{workload: {variant: trace}}`), `artifacts`, `sources` (`[{path, sha256, content}]`) and `analysis`.
 
 `run.status` is `executed`, `failed`, `timed-out` or `not-executed`. A not-executed record has no traces, tests or measurements; the validator rejects one that does. `analysis` is derived entirely from the other fields: `node scripts/analyse.mjs FILE --write` recomputes it with the current engine and never touches the observations.
+
+`node scripts/decision-report.mjs --evidence FILE` writes a markdown architecture decision report (`what-if/decision@1`) from that analysis. `node scripts/capture-plan.mjs` writes a runtime capture plan (`what-if/capture-plan@1`) from detected capabilities. `node scripts/attach-devtools.mjs` stores an imported snapshot as `artifacts.devtools` without changing traces or outcomes.

@@ -152,6 +152,14 @@ test('presentation mode hides the rail and secondary sections', { skip }, async 
   await page.close();
 });
 
+test('the evidence section offers an architecture decision report', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-break-even' });
+  await page.getByRole('button', { name: 'Download architecture decision report' }).waitFor();
+  assert.match(await page.locator('#evidence h3').last().innerText(), /Original implementation preferable/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('replay shows the recorded element tree for the architecture lab', { skip }, async () => {
   const { page, errors } = await open(files.all, { hash: '#lab-architecture-comparison' });
   await page.locator('.tree .tnode').first().waitFor();

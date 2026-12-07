@@ -54,7 +54,7 @@ Follow [references/workflow.md](references/workflow.md). In short:
 14. When equivalence is claimed, search for counterexamples and minimise them ([counterexamples.md](references/counterexamples.md)).
 15. Measure performance only with a defined method ([benchmarking.md](references/benchmarking.md)). Never extrapolate.
 16. Compare: outcomes, semantic differences, trade-offs and the Pareto front ([evidence.md](references/evidence.md)).
-17. Report: `node scripts/report.mjs --evidence evidence.json --out what-if-report.html`. Optionally propose a patch with `scripts/patch.mjs`, and apply it only with authorisation.
+17. Report: `node scripts/report.mjs --evidence evidence.json --out what-if-report.html`. Write an architecture decision report with `node scripts/decision-report.mjs --evidence evidence.json --out decision.md`. For runtime captures, `node scripts/capture-plan.mjs --project <app> --devices` then `node scripts/attach-devtools.mjs --evidence evidence.json --in snapshot.json --write`. Optionally propose a patch with `scripts/patch.mjs`, and apply it only with authorisation.
 
 ## Built-in laboratories
 

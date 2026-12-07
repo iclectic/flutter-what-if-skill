@@ -46,7 +46,7 @@ A test-only package. `WhatIf.build`, `WhatIf.lifecycle` and `WhatIf.effect` are 
 
 ## Scripts (`scripts/`)
 
-Command-line entry points used by the agent. Each script refuses to write into the inspected project, parses arguments only when run directly, and exports its core function for tests. `run.mjs` copies the package, runs `flutter test --reporter json` offline (unless network access is approved), collects traces and artefacts, executes generated regression tests against each variant in the copy, runs benchmarks when declared, and writes an evidence record with the engine's analysis. `import-devtools.mjs` converts a DevTools Performance snapshot into a labelled artefact.
+Command-line entry points used by the agent. Each script refuses to write into the inspected project, parses arguments only when run directly, and exports its core function for tests. `run.mjs` copies the package, runs `flutter test --reporter json` offline (unless network access is approved), collects traces and artefacts, executes generated regression tests against each variant in the copy, runs benchmarks when declared, and writes an evidence record with the engine's analysis. `import-devtools.mjs` converts a DevTools Performance snapshot into a labelled artefact. `attach-devtools.mjs` stores that artefact on a record without changing traces or outcomes. `decision-report.mjs` writes a markdown architecture decision from the engine's conclusion. `capture-plan.mjs` states what this machine can capture and does not collect observations.
 
 ## Static analyser (`analysis/`, Dart)
 

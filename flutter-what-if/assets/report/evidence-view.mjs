@@ -1,5 +1,7 @@
-import { h, icon, link, copyText, formatDate } from '#ui';
+import { h, icon, link, copyText, download, formatDate } from '#ui';
 import { supportLabels } from '#graph';
+import { decisionReport } from '#decision';
+import { outcomeLabels } from '#outcome';
 
 export function mountEvidence(container, ctx) {
   const { record, experiment, analysis } = ctx;
@@ -18,7 +20,10 @@ export function mountEvidence(container, ctx) {
   const classification = [
     ['Contract results', run.status === 'executed' ? 'Experimentally observed' : 'Not established'],
     ['Build execution counts', run.status === 'executed' ? 'Experimentally observed (deterministic operation counts, debug mode)' : 'Not measured'],
-    ['Frame, layout and paint cost', record.artifacts?.benchmark ? 'See the break-even section' : 'Not measured in this record'],
+    ['Frame, layout and paint cost', record.artifacts?.benchmark ? 'See the break-even section'
+      : record.artifacts?.devtools?.evidence === 'benchmark-measured' ? 'Benchmark measured (imported DevTools profile frames)'
+      : record.artifacts?.devtools ? 'Imported DevTools frames, not labelled as a profile build'
+      : 'Not measured in this record'],
     ...Object.entries(analysis.graph.reduce((acc, edge) => {
       const key = edge.support === 'supported' ? `supported:${edge.evidence}` : edge.support;
       acc[key] = (acc[key] ?? 0) + 1;
@@ -69,6 +74,17 @@ export function mountEvidence(container, ctx) {
       tests.length ? [h('p', { class: 'label', style: { 'margin-top': '18px' } }, `Executable checks · ${tests.filter(t => t.result === 'success').length}/${tests.length} passed`),
         h('ul', { class: 'tests', style: { 'margin-top': '8px' } }, tests.map(test => h('li', null,
           h('span', { class: test.result === 'success' ? 'ok' : 'bad' }, icon(test.result === 'success' ? 'check' : 'cross', test.result)), h('span', null, test.name))))] : null)));
+
+  const markdown = decisionReport(record);
+  const copyButton = h('button', { class: 'icon-button', 'aria-label': 'Copy architecture decision report', on: { click: () => copyText(markdown, copyButton) } }, icon('copy'));
+  container.append(h('div', { class: 'card card-pad', style: { 'margin-top': '16px' } },
+    h('p', { class: 'kicker' }, 'Architecture decision', h('span', { class: 'dot' }), analysis.conclusion.class),
+    h('h3', { style: { 'margin-top': '6px' } }, outcomeLabels[analysis.conclusion.class] ?? analysis.conclusion.class),
+    h('p', { style: { 'margin-top': '8px' } }, analysis.conclusion.text),
+    h('p', { class: 'small muted' }, 'Copied from this record. It is not a licence to change the project; a patch still needs authorisation.'),
+    h('div', { style: { display: 'flex', gap: '8px', 'margin-top': '12px' } },
+      copyButton,
+      h('button', { class: 'icon-button', 'aria-label': 'Download architecture decision report', on: { click: () => download(`${experiment.id}-decision.md`, markdown, 'text/markdown') } }, icon('download')))));
 
   container.append(h('div', { class: 'grid-2', style: { 'margin-top': '16px' } },
     h('div', { class: 'card card-pad' },

@@ -14,7 +14,7 @@ const engineDir = join(root, 'experiment-engine');
 export const recordedDir = join(root, 'assets', 'recorded');
 
 const reportModules = ['ui', 'app', 'hero', 'hypothesis', 'replay', 'contracts-view', 'measures', 'graph', 'tradeoffs', 'source', 'counterexample', 'breakeven', 'evidence-view'];
-const engineModules = { outcome: 'outcome', contracts: 'contracts', pareto: 'pareto', diff: 'diff', traces: 'traces' };
+const engineModules = { outcome: 'outcome', contracts: 'contracts', pareto: 'pareto', diff: 'diff', traces: 'traces', decision: 'decision' };
 const maxRecordBytes = 25 * 1024 * 1024;
 
 const usage = `Usage: node scripts/report.mjs (--evidence FILE ... | --lab ID ... | --recorded) [--out FILE] [--depth beginner|developer|internals]

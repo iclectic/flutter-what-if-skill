@@ -127,12 +127,14 @@ node scripts/inspect-project.mjs ~/code/my_app --summary         # read-only sta
 node scripts/isolate.mjs --project ~/code/my_app --into /tmp/what-if-ws
 node scripts/run.mjs --lab keys-identity --out /tmp/keys.json    # re-run a lab
 node scripts/report.mjs --evidence /tmp/keys.json --out /tmp/keys.html
+node scripts/decision-report.mjs --lab break-even                # architecture decision from recorded evidence
+node scripts/capture-plan.mjs --project ~/code/my_app --devices  # runtime-investigation plan, no capture yet
 ```
 
 ## How results are checked
 
 - 87 Dart tests run the probe, the labs (including 31 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
-- 65 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
+- 74 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, architecture decision reports, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
 - Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes and reduced motion, and the absence of horizontal overflow at desktop, tablet and mobile widths.
 - `npm run validate` re-checks every recorded record: source hashes, run status, and outcomes recomputed from the observations.
 

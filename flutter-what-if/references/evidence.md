@@ -61,4 +61,6 @@ The Pareto front marks variants that no other variant beats on every selected di
 
 ## Provenance in the record
 
-An evidence record (`what-if/evidence@1`) contains the experiment definition, the run (capture time, host, Flutter and Dart versions, locked package versions, isolation strategy, whether the original changed, every command executed with its exit code), the traces, artefacts (counterexamples, regression tests, benchmarks), every source file with its SHA-256, and the analysis. `node scripts/validate.mjs` checks the hashes, rejects records that claim results without execution, and recomputes the analysis to detect edited outcomes.
+An evidence record (`what-if/evidence@1`) contains the experiment definition, the run (capture time, host, Flutter and Dart versions, locked package versions, isolation strategy, whether the original changed, every command executed with its exit code), the traces, artefacts (counterexamples, regression tests, benchmarks, optional imported DevTools frames), every source file with its SHA-256, and the analysis. `node scripts/validate.mjs` checks the hashes, rejects records that claim results without execution, and recomputes the analysis to detect edited outcomes.
+
+`node scripts/decision-report.mjs` turns a record into an architecture decision report. Status is Accepted, Rejected, Deferred or Proposed according to the engine's conclusion. The document copies measured numbers from the record and states when frame times were not measured.
