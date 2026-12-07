@@ -42,7 +42,7 @@ Environment used: Linux x64, Flutter 3.50.2, Dart 3.14.2, Node.js 22.23.5, Googl
 | Interactive workspace | Replay of recorded traces, build matrix, visible output, contracts, graph, source and diff | Widget and element tree panels; live execution in the browser; changing workload parameters in the report (it gives the command to re-run instead) |
 | Accessibility | Keyboard operation, visible focus, reduced motion, live regions, labelled controls, tested in Chromium | Automated accessibility audit, screen reader testing, contrast measurement |
 | Output formats | HTML, JSON definitions, traces, tests, benchmark summaries, regression tests, diffs, patches, SVG graph | Presentation mode, architecture decision reports for users' projects |
-| Property and metamorphic generators | Invariants and structural relations are checked as property contracts over the declared workloads and over every searched sequence | A general-purpose generator of typed inputs for property-based search |
+| Property and metamorphic generators | Invariants and structural relations are checked as property contracts over the declared workloads and the minimised counterexample workload | A general-purpose generator of typed inputs for property-based search |
 | Maintenance | Read-only update check, manual maintenance workflow, documented agent workflows | Automated monitoring of agent documentation and the Agent Skills specification |
 
 ## Unverified
