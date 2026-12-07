@@ -13,7 +13,7 @@ const reportDir = join(root, 'assets', 'report');
 const engineDir = join(root, 'experiment-engine');
 export const recordedDir = join(root, 'assets', 'recorded');
 
-const reportModules = ['ui', 'app', 'hero', 'hypothesis', 'replay', 'contracts-view', 'measures', 'graph', 'tradeoffs', 'source', 'counterexample', 'breakeven', 'evidence-view'];
+const reportModules = ['ui', 'app', 'hero', 'hypothesis', 'replay', 'contracts-view', 'measures', 'graph', 'tradeoffs', 'source', 'counterexample', 'property-search', 'breakeven', 'evidence-view'];
 const engineModules = { outcome: 'outcome', contracts: 'contracts', pareto: 'pareto', diff: 'diff', traces: 'traces', decision: 'decision' };
 const maxRecordBytes = 25 * 1024 * 1024;
 

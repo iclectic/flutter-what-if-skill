@@ -9,7 +9,7 @@ import { outcomeLabels } from '../experiment-engine/outcome.mjs';
 import { listRecorded, readRecord, recordedDir, renderReport } from './report.mjs';
 
 const usage = 'Usage: node scripts/gallery.mjs [--out DIR] [--repository URL]   (default: site)';
-const defaultRepository = 'https://github.com/iclectic/flutter-what-if-engine-skill';
+const defaultRepository = 'https://github.com/iclectic/flutter-what-if-skill';
 
 export const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

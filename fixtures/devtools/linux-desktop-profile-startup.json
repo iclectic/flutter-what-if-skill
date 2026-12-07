@@ -1,0 +1,46 @@
+{
+ "schema": "what-if/devtools@1",
+ "evidence": "benchmark-measured",
+ "capture": {
+  "tool": "Flutter Chrome-format timeline",
+  "mode": "profile",
+  "frames": 2,
+  "namedEvents": 1797,
+  "device": {
+   "id": "linux",
+   "name": "Linux",
+   "platform": "linux-x64"
+  },
+  "source": "/tmp/what-if-profile-uSnZnf/timeline-out/start_up_timeline.json"
+ },
+ "frames": [
+  {
+   "number": 1,
+   "startTimeUs": 10122499417,
+   "elapsedUs": 193,
+   "uiUs": null,
+   "rasterUs": null
+  },
+  {
+   "number": 2,
+   "startTimeUs": 10122592171,
+   "elapsedUs": 2497,
+   "uiUs": null,
+   "rasterUs": null
+  }
+ ],
+ "notes": [
+  "Durations are copied from named timeline events. Missing UI or raster columns were not present in the trace and were not estimated.",
+  "The process was a profile build, so the durations are labelled Benchmark measured.",
+  "This import never inserts frames or extrapolates beyond the recorded range.",
+  "Captured on linux-x64 (Linux). This is a 32-item ListView harness, not a built-in laboratory workload and not a physical device.",
+  "Flutter start_up_info.json fields were copied as process startup summaries. They are not per-frame UI or raster splits."
+ ],
+ "startup": {
+  "engineEnterTimestampMicros": 10122470944,
+  "timeToFrameworkInitMicros": 14671,
+  "timeToFirstFrameRasterizedMicros": 119839,
+  "timeToFirstFrameMicros": 26116,
+  "timeAfterFrameworkInitMicros": 11445
+ }
+}

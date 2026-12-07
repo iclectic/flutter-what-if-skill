@@ -1,0 +1,1644 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "typed-property-search--2026-12-07T23-36-30-819Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "typed-property-search",
+  "laboratory": 9,
+  "title": "Typed Property Search What-If",
+  "question": "Can I replace this rounded cart total with a truncating integer shortcut?",
+  "summary": "A cart line is price in pence, quantity and percent off. The original rounds half up. A truncating integer division looks cheaper and matches the even cases a developer would type. A typed generator draws prices, quantities and discounts, finds a line where they disagree, and shrinks it. The widgets never call WhatIf.build: rebuilds and paints are recorded automatically.",
+  "mode": "regression-investigation",
+  "levels": {
+   "beginner": "If a price times a discount does not divide evenly, rounding up and chopping the fraction give different pennies. The engine tries many prices until it finds one, then simplifies it.",
+   "developer": "roundedTotal is (price × qty × (100 − discount) + 50) ~/ 100. truncatingTotal drops the + 50. They agree whenever the remainder is below 50, including a 0% discount on 199p. They disagree at 3p and 50% off (2p vs 1p). The search uses a portable integer generator, not a list of hand-written workloads.",
+   "internals": "searchProperty draws from the same xorshift as SeededRandom in the Node engine. Shrinking tries 0, bounds, halves toward zero, then neighbours, field by field, keeping only values that reproduce the same failure description. debugOnRebuildDirtyWidget and debugOnProfilePaint record CartTotal without explicit probe calls. Those paint counts are debug-mode operations, not profile-mode frame times."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "Replacing round-half-up with truncating integer division changes no displayed total for any price, quantity and discount in range.",
+   "intervention": "Replace (raw + 50) ~/ 100 with raw ~/ 100.",
+   "expected": "No generated line within the search budget makes the totals differ.",
+   "independent": [
+    "The rounding rule in the total"
+   ],
+   "dependent": [
+    "The number of pence shown"
+   ],
+   "controlled": [
+    "The same CartTotal widget",
+    "Flutter 3.50.2",
+    "price 1..5000, qty 0..20, discount 0..100",
+    "automatic instrumentation of CartTotal"
+   ],
+   "constraints": [
+    "The number of pence must match the rounded oracle"
+   ],
+   "confounders": [
+    "Whether a shop would ever sell at 3p with 50% off is outside this experiment; the search shows the functions differ if they do"
+   ],
+   "acceptance": [
+    "No counterexample within the search budget",
+    "The standard even line matches"
+   ],
+   "falsification": [
+    "Any generated line shows a different number of pence from the rounded oracle"
+   ],
+   "assumptions": [
+    "The oracle is round half up of the exact rational"
+   ]
+  },
+  "baseline": "rounded",
+  "variants": [
+   {
+    "id": "rounded",
+    "label": "Round half up",
+    "summary": "The original total. (price × qty × (100 − discount) + 50) ~/ 100.",
+    "files": [
+     "lib/typed_property/shared.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "truncating",
+    "label": "Truncating integer division",
+    "summary": "Drops the + 50. Matches whenever the remainder is below 50.",
+    "intervention": "raw ~/ 100",
+    "hypothesis": "Equivalent to rounding for every line in range.",
+    "files": [
+     "lib/typed_property/shared.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the rounding rule."
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Even division",
+    "description": "Two of 199p at 0% off. The remainder is 0, so both rules agree.",
+    "interactions": [
+     {
+      "id": "set-line",
+      "label": "2 × 199p at 0% off"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "oracle-total",
+    "title": "The pence shown equal the rounded oracle",
+    "description": "Property: displayed total equals round-half-up of price × qty × (100 − discount) / 100.",
+    "kind": "property",
+    "observation": "oracleHolds",
+    "expect": true,
+    "steps": [
+     "set-line"
+    ],
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "visible-output",
+    "title": "The truncating total shows the same text as rounding",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   }
+  ],
+  "measures": [
+   {
+    "id": "cart-builds",
+    "label": "CartTotal rebuilds after the line is set",
+    "description": "Automatically recorded CartTotal builds. The widget does not call WhatIf.build.",
+    "unit": "builds",
+    "direction": "none",
+    "labels": [
+     "CartTotal"
+    ],
+    "steps": [
+     "set-line"
+    ]
+   },
+   {
+    "id": "cart-paints",
+    "label": "Debug-mode paints under CartTotal after the line is set",
+    "description": "debugOnProfilePaint counts, labelled as the watched CartTotal ancestor. Not profile-mode frame times.",
+    "unit": "paints",
+    "direction": "none",
+    "labels": [
+     "CartTotal"
+    ],
+    "steps": [
+     "set-line"
+    ],
+    "event": "paint"
+   }
+  ],
+  "counterexample": {
+   "variant": "truncating",
+   "contract": "oracle-total",
+   "budget": 200,
+   "seed": 11,
+   "alphabet": [
+    "price 1..5000 pence",
+    "qty 0..20",
+    "discount 0..100 percent"
+   ]
+  },
+  "graph": {
+   "nodes": [
+    {
+     "id": "inputs",
+     "label": "Price, qty, discount",
+     "layer": 0
+    },
+    {
+     "id": "remainder",
+     "label": "Remainder ≥ 50?",
+     "layer": 1
+    },
+    {
+     "id": "rule",
+     "label": "Rounding rule",
+     "layer": 2
+    },
+    {
+     "id": "shown",
+     "label": "Pence shown",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "inputs",
+     "to": "remainder",
+     "label": "price × qty × (100 − discount) mod 100",
+     "evidence": "observed"
+    },
+    {
+     "from": "remainder",
+     "to": "rule",
+     "label": "Round half up adds 50 before truncating",
+     "evidence": "test",
+     "claim": "truncation-disagrees-when-remainder-at-least-50",
+     "variants": [
+      "rounded"
+     ]
+    },
+    {
+     "from": "remainder",
+     "to": "rule",
+     "label": "Integer division drops the remainder",
+     "evidence": "test",
+     "claim": "truncation-disagrees-when-remainder-at-least-50",
+     "variants": [
+      "truncating"
+     ]
+    },
+    {
+     "from": "rule",
+     "to": "shown",
+     "label": "The widget prints the integer it computed",
+     "evidence": "observed"
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Match the rounded oracle",
+    "basis": "contracts",
+    "contracts": [
+     "oracle-total",
+     "visible-output",
+     "no-framework-errors"
+    ]
+   }
+  ],
+  "test": "test/typed_property_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "Dart integer division",
+    "url": "https://api.dart.dev/dart-core/num/operator_truncate_divide.html"
+   }
+  ],
+  "limitations": [
+   "The search covers price 1..5000 pence, qty 0..20 and discount 0..100. It does not prove equivalence outside that box, and finding no failure would still only bound the budget.",
+   "Rebuild and paint counts come from debug-mode Flutter hooks. They are not profile-mode frame times.",
+   "Whether a catalogue would ever use a 3p line at 50% off is a product question; the experiment only shows the two functions differ on that input."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-07T23:36:30.819Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    1.44,
+    0.49,
+    0.23
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab typed-property-search --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/typed_property_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false,
+   "skippedLinks": []
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "flutter_riverpod": "3.5.0",
+    "flutter_bloc": "9.1.2",
+    "bloc": "9.2.3",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 335
+   },
+   {
+    "command": "flutter test test/typed_property_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 7403,
+    "timedOut": false
+   },
+   {
+    "command": "flutter test test/generated/regression__typed_property_search_test.dart --dart-define=WHAT_IF_VARIANT=rounded",
+    "code": 0,
+    "durationMs": 6215
+   },
+   {
+    "command": "flutter test test/generated/regression__typed_property_search_test.dart --dart-define=WHAT_IF_VARIANT=truncating",
+    "code": 1,
+    "durationMs": 6824
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against rounded",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6244
+   },
+   {
+    "name": "workload standard runs against truncating",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6276
+   },
+   {
+    "name": "[claim:truncation-disagrees-when-remainder-at-least-50] 3p at 50% off is 2p rounded and 1p truncated",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6318
+   },
+   {
+    "name": "[claim:even-division-matches] a 0% discount on even pence matches",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6339
+   },
+   {
+    "name": "[claim:auto-instrument-records-cart-total-without-hooks] CartTotal rebuilds are recorded without WhatIf.build",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6363
+   },
+   {
+    "name": "[search] typed property search and shrinking",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 6594
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "counterexample": {
+   "rounded": {
+    "schema": "what-if/trace@1",
+    "experiment": "typed-property-search",
+    "variant": "rounded",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe hooks plus debugOnRebuildDirtyWidget and debugOnProfilePaint",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Explicit hooks plus automatic rebuild and paint counts for watched types: CartTotal. Paint counts are debug-mode operation counts, not profile-mode frame times."
+    },
+    "seed": 11,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 1,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 2,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 3,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "0 × 0p at 0% off",
+        "Total: 0p"
+       ],
+       "total": "Total: 0p",
+       "oracleHolds": false,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "set-line",
+      "label": "1 × 1p at 1% off",
+      "args": {
+       "price": 1,
+       "qty": 1,
+       "discount": 1,
+       "label": "1 × 1p at 1% off"
+      },
+      "events": [
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 5,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 6,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 7,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "1 × 1p at 1% off",
+        "Total: 1p"
+       ],
+       "total": "Total: 1p",
+       "oracleHolds": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "truncating": {
+    "schema": "what-if/trace@1",
+    "experiment": "typed-property-search",
+    "variant": "truncating",
+    "workload": "counterexample",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe hooks plus debugOnRebuildDirtyWidget and debugOnProfilePaint",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Explicit hooks plus automatic rebuild and paint counts for watched types: CartTotal. Paint counts are debug-mode operation counts, not profile-mode frame times."
+    },
+    "seed": 11,
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 1,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 2,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 3,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "0 × 0p at 0% off",
+        "Total: 0p"
+       ],
+       "total": "Total: 0p",
+       "oracleHolds": false,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "set-line",
+      "label": "1 × 1p at 1% off",
+      "args": {
+       "price": 1,
+       "qty": 1,
+       "discount": 1,
+       "label": "1 × 1p at 1% off"
+      },
+      "events": [
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 5,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 6,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 7,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "1 × 1p at 1% off",
+        "Total: 0p"
+       ],
+       "total": "Total: 0p",
+       "oracleHolds": false,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   }
+  },
+  "standard": {
+   "rounded": {
+    "schema": "what-if/trace@1",
+    "experiment": "typed-property-search",
+    "variant": "rounded",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe hooks plus debugOnRebuildDirtyWidget and debugOnProfilePaint",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Explicit hooks plus automatic rebuild and paint counts for watched types: CartTotal. Paint counts are debug-mode operation counts, not profile-mode frame times."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 1,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 2,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 3,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "0 × 0p at 0% off",
+        "Total: 0p"
+       ],
+       "total": "Total: 0p",
+       "oracleHolds": false,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "set-line",
+      "label": "2 × 199p at 0% off",
+      "args": {
+       "price": 199,
+       "qty": 2,
+       "discount": 0,
+       "label": "2 × 199p at 0% off"
+      },
+      "events": [
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 5,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 6,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 7,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "2 × 199p at 0% off",
+        "Total: 398p"
+       ],
+       "total": "Total: 398p",
+       "oracleHolds": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "truncating": {
+    "schema": "what-if/trace@1",
+    "experiment": "typed-property-search",
+    "variant": "truncating",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe hooks plus debugOnRebuildDirtyWidget and debugOnProfilePaint",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Explicit hooks plus automatic rebuild and paint counts for watched types: CartTotal. Paint counts are debug-mode operation counts, not profile-mode frame times."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 1,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 2,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 3,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "0 × 0p at 0% off",
+        "Total: 0p"
+       ],
+       "total": "Total: 0p",
+       "oracleHolds": false,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "set-line",
+      "label": "2 × 199p at 0% off",
+      "args": {
+       "price": 199,
+       "qty": 2,
+       "discount": 0,
+       "label": "2 × 199p at 0% off"
+      },
+      "events": [
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartTotal",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": true,
+        "cause": "initial",
+        "parent": 2,
+        "state": 1,
+        "source": "auto"
+       },
+       {
+        "seq": 5,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderFlex",
+         "widgetType": "Column"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 6,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       },
+       {
+        "seq": 7,
+        "type": "paint",
+        "tUs": 0,
+        "label": "CartTotal",
+        "detail": {
+         "renderObject": "RenderParagraph",
+         "widgetType": "RichText"
+        },
+        "source": "auto"
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "2 × 199p at 0% off",
+        "Total: 398p"
+       ],
+       "total": "Total: 398p",
+       "oracleHolds": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartTotal",
+         "widgetType": "CartTotal",
+         "parent": 2,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {
+  "property-search": {
+   "schema": "what-if/property-search@1",
+   "seed": 11,
+   "budget": 200,
+   "explored": 3,
+   "found": true,
+   "variant": "truncating",
+   "contract": "oracle-total",
+   "failure": "oracle-total",
+   "original": {
+    "price": 3,
+    "qty": 1,
+    "discount": 50,
+    "label": "1 × 3p at 50% off"
+   },
+   "minimal": {
+    "value": {
+     "price": 1,
+     "qty": 1,
+     "discount": 1,
+     "label": "1 × 1p at 1% off"
+    },
+    "tests": 12,
+    "oneMinimal": true
+   },
+   "generator": "price in 1..5000 pence, qty in 0..20, discount in 0..100 percent. Boundary cases: empty cart, the standard even line, and 3p at 50% off.",
+   "property": "The number of pence shown equals round-half-up of price × qty × (100 − discount) / 100."
+  },
+  "regression--typed-property-search": {
+   "source": "// Generated by the Flutter What-If Engine from a minimised typed counterexample\n// (search seed 11). Expected values are the rounded oracle.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/typed_property/shared.dart';\nimport 'package:what_if_labs/typed_property/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'rounded');\n\nvoid main() {\n  testWidgets('cart total matches the rounded oracle', (tester) async {\n    final key = GlobalKey<CartTotalState>();\n    await tester.pumpWidget(host(CartTotal(key: key, totalOf: variants[variant]!)));\n    key.currentState!.show(const Line(price: 1, qty: 1, discount: 1));\n    await tester.pump();\n    expect(visibleText().firstWhere((text) => text.startsWith('Total:')), 'Total: 1p');\n  });\n}\n",
+   "expectations": {
+    "rounded": "pass",
+    "truncating": "fail"
+   }
+  },
+  "regressionVerification": [
+   {
+    "artifact": "regression--typed-property-search",
+    "file": "test/generated/regression__typed_property_search_test.dart",
+    "variant": "rounded",
+    "expected": "pass",
+    "actual": "pass",
+    "confirmed": true
+   },
+   {
+    "artifact": "regression--typed-property-search",
+    "file": "test/generated/regression__typed_property_search_test.dart",
+    "variant": "truncating",
+    "expected": "fail",
+    "actual": "fail",
+    "confirmed": true
+   }
+  ]
+ },
+ "sources": [
+  {
+   "path": "lib/typed_property/shared.dart",
+   "sha256": "479c62a787bdff93e02894edf2269a16064f38f3b5c3d11f04346fbf621972a5",
+   "content": "import 'package:flutter/material.dart';\n\n/// One priced line in a cart: unit price in pence, quantity, percent off.\nclass Line {\n  const Line({required this.price, required this.qty, required this.discount});\n\n  final int price;\n  final int qty;\n  final int discount;\n\n  String get label => '$qty × ${price}p at $discount% off';\n\n  Map<String, Object?> toJson() => <String, Object?>{\n        'price': price,\n        'qty': qty,\n        'discount': discount,\n        'label': label,\n      };\n}\n\n/// Round half up of `price * qty * (100 - discount) / 100`.\nint roundedTotal(int price, int qty, int discount) {\n  final raw = price * qty * (100 - discount);\n  return (raw + 50) ~/ 100;\n}\n\n/// Truncating integer division of the same product. Differs when the\n/// remainder is 50 or more, for example 3p at 50% off.\nint truncatingTotal(int price, int qty, int discount) {\n  return price * qty * (100 - discount) ~/ 100;\n}\n\n/// Cart total with no explicit probe calls. Rebuilds are recorded by\n/// automatic instrumentation.\nclass CartTotal extends StatefulWidget {\n  const CartTotal({required this.totalOf, super.key});\n\n  final int Function(int price, int qty, int discount) totalOf;\n\n  @override\n  State<CartTotal> createState() => CartTotalState();\n}\n\nclass CartTotalState extends State<CartTotal> {\n  int price = 0;\n  int qty = 0;\n  int discount = 0;\n\n  void show(Line line) => setState(() {\n        price = line.price;\n        qty = line.qty;\n        discount = line.discount;\n      });\n\n  @override\n  Widget build(BuildContext context) {\n    final total = widget.totalOf(price, qty, discount);\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        Text(Line(price: price, qty: qty, discount: discount).label),\n        Text('Total: ${total}p'),\n      ],\n    );\n  }\n}\n\nWidget host(Widget screen) => MaterialApp(home: Scaffold(body: screen));\n"
+  },
+  {
+   "path": "lib/typed_property/variants.dart",
+   "sha256": "a2c5e1f396bc587305d32e38de2977d6a6b3cf0d87d76bf882e91e36c3b4385f",
+   "content": "import 'shared.dart';\n\nconst String experimentId = 'typed-property-search';\n\nfinal Map<String, int Function(int, int, int)> variants = {\n  'rounded': roundedTotal,\n  'truncating': truncatingTotal,\n};\n"
+  },
+  {
+   "path": "test/typed_property_test.dart",
+   "sha256": "0e789290bb12cc16c597760da5e5bb76c50d46db6a5cb5c5bc833d0c83f6a626",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/typed_property/shared.dart';\nimport 'package:what_if_labs/typed_property/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nconst watch = {'CartTotal'};\n\nconst standard = Line(price: 199, qty: 2, discount: 0);\n\nList<Line> shrinkLine(Line line) {\n  final out = <Line>[];\n  final seen = <String>{line.label};\n  void add(Line next) {\n    if (!seen.add(next.label)) return;\n    if (next.price < 0 || next.qty < 0 || next.discount < 0 || next.discount > 100) {\n      return;\n    }\n    out.add(next);\n  }\n\n  for (final price in shrinkInt(line.price, min: 0, max: 5000)) {\n    add(Line(price: price, qty: line.qty, discount: line.discount));\n  }\n  for (final qty in shrinkInt(line.qty, min: 0, max: 20)) {\n    add(Line(price: line.price, qty: qty, discount: line.discount));\n  }\n  for (final discount in shrinkInt(line.discount, min: 0, max: 100)) {\n    add(Line(price: line.price, qty: line.qty, discount: discount));\n  }\n  return out;\n}\n\nLine generateLine(SeededRandom random) => Line(\n      price: intBetween(random, 1, 5000),\n      qty: intBetween(random, 0, 20),\n      discount: intBetween(random, 0, 100),\n    );\n\nFuture<Map<String, Object?>> record(\n  WidgetTester tester,\n  String variant,\n  String workload,\n  Line line, {\n  Map<String, Object?> extra = const {},\n}) async {\n  final key = GlobalKey<CartTotalState>();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: workload,\n    app: host(CartTotal(key: key, totalOf: variants[variant]!)),\n    autoInstrument: true,\n    watch: watch,\n    interactions: [\n      Interaction('set-line', line.label, (t) async {\n        key.currentState!.show(line);\n        await t.pump();\n      }, args: line.toJson()),\n    ],\n    observe: (_) {\n      final texts = visibleText();\n      final totalText = texts.firstWhere((text) => text.startsWith('Total:'));\n      final shown = int.parse(RegExp(r'(\\d+)p').firstMatch(totalText)!.group(1)!);\n      return {\n        'visible': texts,\n        'total': totalText,\n        'oracleHolds': shown == roundedTotal(line.price, line.qty, line.discount),\n      };\n    },\n    extra: extra,\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nFuture<int> shownTotal(WidgetTester tester, String variant, Line line) =>\n    guardAsync((asyncErrors) async {\n      final key = GlobalKey<CartTotalState>();\n      await tester.pumpWidget(host(CartTotal(key: key, totalOf: variants[variant]!)));\n      key.currentState!.show(line);\n      await tester.pump();\n      final text = visibleText().firstWhere((value) => value.startsWith('Total:'));\n      await tester.pumpWidget(const SizedBox.shrink());\n      takeErrors(tester);\n      asyncErrors.drain();\n      return int.parse(RegExp(r'(\\d+)p').firstMatch(text)!.group(1)!);\n    });\n\nFuture<String?> divergence(WidgetTester tester, String variant, Line line) async {\n  final expected = roundedTotal(line.price, line.qty, line.discount);\n  final actual = await shownTotal(tester, variant, line);\n  return actual == expected ? null : 'oracle-total';\n}\n\nString regressionTest(Line line, int expected, int seed) {\n  return '''\n// Generated by the Flutter What-If Engine from a minimised typed counterexample\n// (search seed $seed). Expected values are the rounded oracle.\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/typed_property/shared.dart';\nimport 'package:what_if_labs/typed_property/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nconst variant = String.fromEnvironment('WHAT_IF_VARIANT', defaultValue: 'rounded');\n\nvoid main() {\n  testWidgets('cart total matches the rounded oracle', (tester) async {\n    final key = GlobalKey<CartTotalState>();\n    await tester.pumpWidget(host(CartTotal(key: key, totalOf: variants[variant]!)));\n    key.currentState!.show(const Line(price: ${line.price}, qty: ${line.qty}, discount: ${line.discount}));\n    await tester.pump();\n    expect(visibleText().firstWhere((text) => text.startsWith('Total:')), 'Total: ${expected}p');\n  });\n}\n''';\n}\n\nList<Map<String, Object?>> stepsOf(Map<String, Object?> trace) =>\n    (trace['steps']! as List<Object?>).cast<Map<String, Object?>>();\n\nList<Map<String, Object?>> eventsOf(Map<String, Object?> step, String type) =>\n    [\n      for (final event in (step['events']! as List<Object?>).cast<Map<String, Object?>>())\n        if (event['type'] == type) event,\n    ];\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      await record(tester, variant, 'standard', standard);\n    });\n  }\n\n  testWidgets(\n      '[claim:truncation-disagrees-when-remainder-at-least-50] 3p at 50% off '\n      'is 2p rounded and 1p truncated', (tester) async {\n    const line = Line(price: 3, qty: 1, discount: 50);\n    expect(roundedTotal(3, 1, 50), 2);\n    expect(truncatingTotal(3, 1, 50), 1);\n    expect(await shownTotal(tester, 'rounded', line), 2);\n    expect(await shownTotal(tester, 'truncating', line), 1);\n  });\n\n  testWidgets(\n      '[claim:even-division-matches] a 0% discount on even pence matches',\n      (tester) async {\n    expect(await divergence(tester, 'truncating', standard), isNull);\n  });\n\n  testWidgets(\n      '[claim:auto-instrument-records-cart-total-without-hooks] CartTotal '\n      'rebuilds are recorded without WhatIf.build', (tester) async {\n    final trace = await record(tester, 'rounded', 'standard', standard);\n    final setLine = stepsOf(trace)[1];\n    final builds = eventsOf(setLine, 'build');\n    expect(builds, isNotEmpty);\n    expect(builds.every((event) => event['source'] == 'auto'), isTrue);\n    expect(builds.any((event) => event['label'] == 'CartTotal'), isTrue);\n    expect(eventsOf(setLine, 'paint'), isNotEmpty);\n  });\n\n  testWidgets('[search] typed property search and shrinking', (tester) async {\n    const seed = 11;\n    const budget = 200;\n    const target = 'truncating';\n    const boundary = [\n      Line(price: 0, qty: 0, discount: 0),\n      standard,\n      Line(price: 3, qty: 1, discount: 50),\n    ];\n    final result = await searchProperty<Line>(\n      seed: seed,\n      budget: budget,\n      generate: generateLine,\n      property: (line) => divergence(tester, target, line),\n      shrink: shrinkLine,\n      boundary: boundary,\n    );\n    expect(result.found, isTrue);\n    final minimal = result.minimal!.sequence.single;\n    expect(roundedTotal(minimal.price, minimal.qty, minimal.discount),\n        isNot(truncatingTotal(minimal.price, minimal.qty, minimal.discount)));\n    writeArtifact(experimentId, 'property-search', {\n      'schema': 'what-if/property-search@1',\n      'seed': seed,\n      'budget': budget,\n      'explored': result.explored,\n      'found': true,\n      'variant': target,\n      'contract': 'oracle-total',\n      'failure': result.failure,\n      'original': (result.original as Line).toJson(),\n      'minimal': {\n        'value': minimal.toJson(),\n        'tests': result.minimal!.tests,\n        'oneMinimal': result.minimal!.oneMinimal,\n      },\n      'generator':\n          'price in 1..5000 pence, qty in 0..20, discount in 0..100 percent. Boundary cases: empty cart, the standard even line, and 3p at 50% off.',\n      'property':\n          'The number of pence shown equals round-half-up of price × qty × (100 − discount) / 100.',\n    });\n    writeArtifact(experimentId, 'regression--typed-property-search', {\n      'source': regressionTest(\n        minimal,\n        roundedTotal(minimal.price, minimal.qty, minimal.discount),\n        seed,\n      ),\n      'expectations': {\n        'rounded': 'pass',\n        'truncating': 'fail',\n      },\n    });\n    for (final variant in variants.keys) {\n      await record(tester, variant, 'counterexample', minimal, extra: {'seed': seed});\n    }\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "oracle-total",
+      "results": {
+       "rounded": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       },
+       "truncating": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "rounded": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "truncating": {
+        "status": "passed",
+        "detail": "Matched the baseline at 2 of 2 compared steps.",
+        "compared": 2
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "rounded": {
+        "status": "passed",
+        "detail": "No framework errors in 3 steps."
+       },
+       "truncating": {
+        "status": "passed",
+        "detail": "No framework errors in 3 steps."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "cart-builds": {
+      "rounded": {
+       "value": 1,
+       "perStep": [
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 1
+       },
+       "byCause": {
+        "initial": 1
+       }
+      },
+      "truncating": {
+       "value": 1,
+       "perStep": [
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 1
+       },
+       "byCause": {
+        "initial": 1
+       }
+      }
+     },
+     "cart-paints": {
+      "rounded": {
+       "value": 3,
+       "perStep": [
+        0,
+        3,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 3
+       },
+       "byCause": {}
+      },
+      "truncating": {
+       "value": 3,
+       "perStep": [
+        0,
+        3,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 3
+       },
+       "byCause": {}
+      }
+     }
+    },
+    "divergence": {
+     "truncating": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "rounded",
+     "truncating"
+    ]
+   },
+   "counterexample": {
+    "contracts": [
+     {
+      "id": "oracle-total",
+      "results": {
+       "rounded": {
+        "status": "passed",
+        "detail": "Held at all 1 steps where it applied.",
+        "compared": 1
+       },
+       "truncating": {
+        "status": "failed",
+        "detail": "Violated at 1 of 1 applicable steps; first at step 1.",
+        "compared": 1,
+        "mismatches": [
+         {
+          "step": 1,
+          "stepId": "set-line",
+          "expected": true,
+          "actual": false
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "visible-output",
+      "results": {
+       "rounded": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "truncating": {
+        "status": "failed",
+        "detail": "Differed from the baseline at 1 of 2 compared steps; first at step 1.",
+        "compared": 2,
+        "mismatches": [
+         {
+          "step": 1,
+          "stepId": "set-line",
+          "expected": [
+           "1 × 1p at 1% off",
+           "Total: 1p"
+          ],
+          "actual": [
+           "1 × 1p at 1% off",
+           "Total: 0p"
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "rounded": {
+        "status": "passed",
+        "detail": "No framework errors in 3 steps."
+       },
+       "truncating": {
+        "status": "passed",
+        "detail": "No framework errors in 3 steps."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "cart-builds": {
+      "rounded": {
+       "value": 1,
+       "perStep": [
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 1
+       },
+       "byCause": {
+        "initial": 1
+       }
+      },
+      "truncating": {
+       "value": 1,
+       "perStep": [
+        0,
+        1,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 1
+       },
+       "byCause": {
+        "initial": 1
+       }
+      }
+     },
+     "cart-paints": {
+      "rounded": {
+       "value": 3,
+       "perStep": [
+        0,
+        3,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 3
+       },
+       "byCause": {}
+      },
+      "truncating": {
+       "value": 3,
+       "perStep": [
+        0,
+        3,
+        0
+       ],
+       "byLabel": {
+        "CartTotal": 3
+       },
+       "byCause": {}
+      }
+     }
+    },
+    "divergence": {
+     "truncating": {
+      "observable": {
+       "step": 1,
+       "stepId": "set-line",
+       "key": "visible",
+       "expected": [
+        "1 × 1p at 1% off",
+        "Total: 1p"
+       ],
+       "actual": [
+        "1 × 1p at 1% off",
+        "Total: 0p"
+       ]
+      },
+      "internal": null,
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "rounded",
+     "truncating"
+    ]
+   }
+  },
+  "combined": [
+   {
+    "id": "oracle-total",
+    "results": {
+     "rounded": {
+      "status": "passed",
+      "detail": "Held at all 1 steps where it applied.",
+      "compared": 1,
+      "workload": "standard"
+     },
+     "truncating": {
+      "status": "failed",
+      "detail": "Violated at 1 of 1 applicable steps; first at step 1.",
+      "compared": 1,
+      "mismatches": [
+       {
+        "step": 1,
+        "stepId": "set-line",
+        "expected": true,
+        "actual": false
+       }
+      ],
+      "workload": "counterexample"
+     }
+    }
+   },
+   {
+    "id": "visible-output",
+    "results": {
+     "rounded": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "truncating": {
+      "status": "failed",
+      "detail": "Differed from the baseline at 1 of 2 compared steps; first at step 1.",
+      "compared": 2,
+      "mismatches": [
+       {
+        "step": 1,
+        "stepId": "set-line",
+        "expected": [
+         "1 × 1p at 1% off",
+         "Total: 1p"
+        ],
+        "actual": [
+         "1 × 1p at 1% off",
+         "Total: 0p"
+        ]
+       }
+      ],
+      "workload": "counterexample"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "rounded": {
+      "status": "passed",
+      "detail": "No framework errors in 3 steps.",
+      "workload": "standard"
+     },
+     "truncating": {
+      "status": "passed",
+      "detail": "No framework errors in 3 steps.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
+  "claims": {
+   "truncation-disagrees-when-remainder-at-least-50": {
+    "status": "passed",
+    "test": "[claim:truncation-disagrees-when-remainder-at-least-50] 3p at 50% off is 2p rounded and 1p truncated"
+   },
+   "even-division-matches": {
+    "status": "passed",
+    "test": "[claim:even-division-matches] a 0% discount on even pence matches"
+   },
+   "auto-instrument-records-cart-total-without-hooks": {
+    "status": "passed",
+    "test": "[claim:auto-instrument-records-cart-total-without-hooks] CartTotal rebuilds are recorded without WhatIf.build"
+   }
+  },
+  "graph": [
+   {
+    "from": "inputs",
+    "to": "remainder",
+    "label": "price × qty × (100 − discount) mod 100",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "remainder",
+    "to": "rule",
+    "label": "Round half up adds 50 before truncating",
+    "evidence": "test",
+    "claim": "truncation-disagrees-when-remainder-at-least-50",
+    "variants": [
+     "rounded"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:truncation-disagrees-when-remainder-at-least-50] 3p at 50% off is 2p rounded and 1p truncated"
+   },
+   {
+    "from": "remainder",
+    "to": "rule",
+    "label": "Integer division drops the remainder",
+    "evidence": "test",
+    "claim": "truncation-disagrees-when-remainder-at-least-50",
+    "variants": [
+     "truncating"
+    ],
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:truncation-disagrees-when-remainder-at-least-50] 3p at 50% off is 2p rounded and 1p truncated"
+   },
+   {
+    "from": "rule",
+    "to": "shown",
+    "label": "The widget prints the integer it computed",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   }
+  ],
+  "outcomes": {
+   "rounded": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "truncating": {
+    "class": "behavioural-regression",
+    "reasons": [
+     "Essential contract failed (workload “counterexample”): “The pence shown equal the rounded oracle”. Violated at 1 of 1 applicable steps; first at step 1.",
+     "Essential contract failed (workload “counterexample”): “The truncating total shows the same text as rounding”. Differed from the baseline at 1 of 2 compared steps; first at step 1."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "original-preferable",
+   "viable": [],
+   "text": "No alternative both preserved the essential contracts and improved the primary measure, so the original implementation remains preferable under the tested conditions."
+  }
+ }
+}

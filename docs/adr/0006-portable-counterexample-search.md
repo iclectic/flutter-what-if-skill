@@ -8,7 +8,7 @@ Passing examples do not establish that a refactor is equivalent. Random search h
 
 ## Decision
 
-The probe and the engine share a 32-bit xorshift generator with fixed reference values tested on both sides. Searches try boundary cases first, then seeded random sequences within a declared budget, stop at the first divergence and minimise it with delta debugging. The minimal sequence becomes a generated regression test, which `run.mjs` executes against every variant in the workspace.
+The probe and the engine share a 32-bit xorshift generator with fixed reference values tested on both sides. Searches try boundary cases first, then seeded random sequences or typed draws within a declared budget, stop at the first divergence and minimise it with delta debugging (sequences) or `shrinkInt` toward zero (integers). The minimal sequence or value becomes a generated regression test, which `run.mjs` executes against every variant in the workspace.
 
 ## Consequences
 

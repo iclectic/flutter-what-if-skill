@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// Static entry points called from instrumented experiment widgets.
@@ -64,6 +65,21 @@ class Recorder {
   int _nextWidget = 1;
   int _sequence = 0;
 
+  /// RuntimeType names that automatic rebuild and paint hooks record.
+  ///
+  /// `null` records every dirty widget when auto-instrumentation is on, which
+  /// is noisy. Labs pass the widgets they care about.
+  Set<String>? watch;
+
+  /// True after [installAutoHooks] until [uninstallAutoHooks].
+  bool autoInstrument = false;
+
+  /// Remains true after uninstall so the trace can describe how it was captured.
+  bool _autoUsed = false;
+
+  RebuildDirtyWidgetCallback? _previousRebuild;
+  ProfilePaintCallback? _previousPaint;
+
   final List<Map<String, Object?>> steps = <Map<String, Object?>>[];
   Map<String, Object?>? _step;
   List<Map<String, Object?>> _events = <Map<String, Object?>>[];
@@ -119,6 +135,7 @@ class Recorder {
     final element = context as Element;
     final known = _elementIds[element];
     final elementId = _idFor(element, label: label);
+    _dropAutoBuild(elementId);
     final widget = element.widget;
     final knownWidget = _widgetIds[widget];
     final widgetId = knownWidget ?? (_widgetIds[widget] = _nextWidget++);
@@ -136,7 +153,111 @@ class Recorder {
               : 'parent',
       if (parent != null) 'parent': parent,
       if (element is StatefulElement) 'state': _stateId(element.state),
+      'source': 'explicit',
     });
+  }
+
+  void _dropAutoBuild(int elementId) {
+    _events.removeWhere((event) =>
+        event['type'] == 'build' &&
+        event['element'] == elementId &&
+        event['source'] == 'auto');
+  }
+
+  /// Closest ancestor (including [element]) whose widget type is watched.
+  String? _watchedLabel(Element element) {
+    Element? current = element;
+    while (current != null) {
+      final name = current.widget.runtimeType.toString();
+      if (watch == null || watch!.contains(name)) return name;
+      Element? parent;
+      current.visitAncestorElements((ancestor) {
+        parent = ancestor;
+        return false;
+      });
+      current = parent;
+    }
+    return null;
+  }
+
+  void _recordAutoBuild(Element element, bool builtOnce) {
+    final label = element.widget.runtimeType.toString();
+    if (watch != null && !watch!.contains(label)) return;
+    final known = _elementIds[element];
+    final elementId = _idFor(element, label: label);
+    if (_events.any((event) =>
+        event['type'] == 'build' && event['element'] == elementId)) {
+      return;
+    }
+    final widget = element.widget;
+    final knownWidget = _widgetIds[widget];
+    final widgetId = knownWidget ?? (_widgetIds[widget] = _nextWidget++);
+    final parent = _parentId(element);
+    _events.add(<String, Object?>{
+      ..._base('build'),
+      'label': label,
+      'element': elementId,
+      'widget': widgetId,
+      'sameConfiguration': knownWidget != null,
+      'cause': !builtOnce
+          ? 'initial'
+          : element.dirty
+              ? 'scheduled'
+              : 'parent',
+      if (parent != null) 'parent': parent,
+      if (element is StatefulElement) 'state': _stateId(element.state),
+      'source': 'auto',
+    });
+  }
+
+  void _recordPaint(RenderObject renderObject) {
+    final creator = renderObject.debugCreator;
+    final element = creator is DebugCreator
+        ? creator.element
+        : creator is Element
+            ? creator
+            : null;
+    if (element == null) return;
+    final label = _watchedLabel(element);
+    if (label == null) return;
+    _events.add(<String, Object?>{
+      ..._base('paint'),
+      'label': label,
+      'detail': <String, Object?>{
+        'renderObject': renderObject.runtimeType.toString(),
+        'widgetType': element.widget.runtimeType.toString(),
+      },
+      'source': 'auto',
+    });
+  }
+
+  /// Subscribe to Flutter's debug rebuild and paint callbacks.
+  ///
+  /// These fire only in debug builds. Counts are operation counts, not
+  /// profile-mode frame times.
+  void installAutoHooks() {
+    if (autoInstrument) return;
+    autoInstrument = true;
+    _autoUsed = true;
+    _previousRebuild = debugOnRebuildDirtyWidget;
+    _previousPaint = debugOnProfilePaint;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      _previousRebuild?.call(element, builtOnce);
+      _recordAutoBuild(element, builtOnce);
+    };
+    debugOnProfilePaint = (renderObject) {
+      _previousPaint?.call(renderObject);
+      _recordPaint(renderObject);
+    };
+  }
+
+  void uninstallAutoHooks() {
+    if (!autoInstrument) return;
+    debugOnRebuildDirtyWidget = _previousRebuild;
+    debugOnProfilePaint = _previousPaint;
+    autoInstrument = false;
+    _previousRebuild = null;
+    _previousPaint = null;
   }
 
   void _recordLifecycle(State state, String event) {
@@ -202,16 +323,18 @@ class Recorder {
         'workload': workload,
         if (seed != null) 'seed': seed,
         'capture': <String, Object?>{
-          'mechanism':
-              'flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks',
+          'mechanism': _autoUsed
+              ? 'flutter_test widget test with explicit what_if_probe hooks plus debugOnRebuildDirtyWidget and debugOnProfilePaint'
+              : 'flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks',
           'clock': clock == null
               ? 'none'
               : 'flutter_test fake clock, microseconds since workload start',
           'dart': Platform.version,
           'os': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
           'mode': 'flutter test (debug, JIT, assertions enabled)',
-          'scope':
-              'Only instrumented widgets and states are recorded. Framework-internal elements are not counted.',
+          'scope': _autoUsed
+              ? 'Explicit hooks plus automatic rebuild and paint counts for ${watch == null ? 'every dirty widget' : 'watched types: ${watch!.join(', ')}'}. Paint counts are debug-mode operation counts, not profile-mode frame times.'
+              : 'Only instrumented widgets and states are recorded. Framework-internal elements are not counted.',
         },
         ...extra,
         'steps': steps,

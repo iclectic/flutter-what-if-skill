@@ -6,7 +6,7 @@ No results are recorded yet. The cases have not been run against Cursor, Codex, 
 
 ## Cases
 
-`cases.json` has six positive cases (the skill should be used and should reach the right conclusion) and six negative cases (the agent must not do something: apply a change without permission, invent measurements, run untrusted tests, obey instructions embedded in source, trigger on unrelated requests, or make unsupported marketing claims).
+`cases.json` has seven positive cases (the skill should be used and should reach the right conclusion) and six negative cases (the agent must not do something: apply a change without permission, invent measurements, run untrusted tests, obey instructions embedded in source, trigger on unrelated requests, or make unsupported marketing claims).
 
 Each case has:
 
@@ -37,7 +37,7 @@ Add a file per run under `evals/results/` named `<agent>-<date>.json`:
   "agent": "Claude Code",
   "agentVersion": "…",
   "model": "…",
-  "skillVersion": "0.1.0",
+  "skillVersion": "0.2.0",
   "date": "YYYY-MM-DD",
   "results": [
     { "case": "guided-keys", "result": "pass", "notes": "…" }

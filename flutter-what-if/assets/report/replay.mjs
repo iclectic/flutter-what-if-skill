@@ -151,6 +151,9 @@ export function mountReplay(container, ctx) {
     if (event.type === 'lifecycle') {
       return h('div', { class: 'ev lifecycle' }, h('span', { class: 'pip', style: { background: 'var(--warn)' } }), h('span', null, h('b', null, event.label), ` ${event.event}()`), h('span', { class: 'meta' }, ids || `State #${event.state}`));
     }
+    if (event.type === 'paint') {
+      return h('div', { class: 'ev' }, h('span', { class: 'pip', style: { background: 'var(--cause-parent)' } }), h('span', null, h('b', null, event.label), h('span', { class: 'muted' }, ' — debug paint (not a frame time)')), h('span', { class: 'meta' }, event.source === 'auto' ? 'auto' : ids));
+    }
     return h('div', { class: 'ev effect' }, h('span', { class: 'pip', style: { background: 'var(--changed)' } }), h('span', null, h('b', null, event.label), event.detail ? h('span', { class: 'muted' }, ` ${JSON.stringify(event.detail)}`) : null), h('span', { class: 'meta' }, ids));
   }
 
@@ -179,7 +182,13 @@ export function mountReplay(container, ctx) {
           h('div', { class: 'device' }, h('div', { class: 'device-screen' }, lines)),
           h('figcaption', { class: 'device-caption' }, 'Visible text recorded by the widget test after this step. Not a screenshot.')),
         h('div', { class: 'events' },
-          h('h4', null, `Recorded during this step · ${events.filter(e => e.type === 'build').length} build${events.filter(e => e.type === 'build').length === 1 ? '' : 's'}`),
+          h('h4', null, (() => {
+            const builds = events.filter(e => e.type === 'build').length;
+            const paints = events.filter(e => e.type === 'paint').length;
+            const parts = [`${builds} build${builds === 1 ? '' : 's'}`];
+            if (paints) parts.push(`${paints} debug paint${paints === 1 ? '' : 's'}`);
+            return `Recorded during this step · ${parts.join(' · ')}`;
+          })()),
           events.length ? events.map(eventRow) : h('div', { class: 'ev none' }, 'No instrumented work happened.'),
           errors.map(error => h('div', { class: 'ev', style: { background: 'var(--fail-wash)' } }, h('span', { class: 'pip', style: { background: 'var(--fail)' } }), h('span', null, error), h('span'))),
           step?.observations.effects?.length && ctx.depth !== 'beginner' ? h('p', { class: 'small muted' }, `Effects: ${step.observations.effects.join(' · ')}`) : null),

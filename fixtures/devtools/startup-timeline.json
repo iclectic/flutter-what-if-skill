@@ -1,0 +1,10 @@
+{
+  "traceEvents": [
+    { "name": "Frame", "ph": "X", "ts": 1000, "dur": 8000, "pid": 1, "tid": 1 },
+    { "name": "Frame", "ph": "X", "ts": 18000, "dur": 7500, "pid": 1, "tid": 1 },
+    { "name": "BUILD", "ph": "X", "ts": 1100, "dur": 4000, "pid": 1, "tid": 1 },
+    { "name": "BUILD", "ph": "X", "ts": 18100, "dur": 3500, "pid": 1, "tid": 1 },
+    { "name": "GPURasterizer::Draw", "ph": "X", "ts": 5200, "dur": 2500, "pid": 1, "tid": 2 },
+    { "name": "GPURasterizer::Draw", "ph": "X", "ts": 22000, "dur": 2000, "pid": 1, "tid": 2 }
+  ]
+}

@@ -39,7 +39,7 @@ export function alignSteps(reference, candidate) {
   return { pairs, complete: pairs.every(pair => pair.aligned) };
 }
 
-/** Count build events, or lifecycle events when `event` names one, selected by a measure definition. */
+/** Count build, paint or lifecycle events selected by a measure definition. */
 export function measure(definition, trace) {
   const perStep = [];
   const byLabel = {};
@@ -48,10 +48,10 @@ export function measure(definition, trace) {
   for (const step of trace.steps) {
     let count = 0;
     const included = !definition.steps || definition.steps.includes(step.id);
-    const lifecycle = definition.event && definition.event !== 'build';
-    for (const event of stepEvents(step, lifecycle ? 'lifecycle' : 'build')) {
+    const kind = definition.event && definition.event !== 'build' ? (definition.event === 'paint' ? 'paint' : 'lifecycle') : 'build';
+    for (const event of stepEvents(step, kind)) {
       if (!included) continue;
-      if (lifecycle && event.event !== definition.event) continue;
+      if (kind === 'lifecycle' && event.event !== definition.event) continue;
       if (definition.labels && !definition.labels.includes(event.label)) continue;
       if (definition.causes && !definition.causes.includes(event.cause)) continue;
       count++;

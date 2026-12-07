@@ -1,6 +1,6 @@
 {
   "name": "flutter-what-if-engine-skill",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Development tooling for the flutter-what-if Agent Skill. The skill itself needs no npm packages.",
   "type": "module",

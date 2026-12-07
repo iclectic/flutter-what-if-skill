@@ -19,4 +19,9 @@ export class SeededRandom {
     if (!(max > 0)) throw new RangeError(`max must be positive: ${max}`);
     return this.nextUint32() % max;
   }
+
+  pick(values) {
+    if (!values.length) throw new RangeError('pick() needs a non-empty list');
+    return values[this.nextInt(values.length)];
+  }
 }

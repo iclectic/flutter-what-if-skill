@@ -21,8 +21,11 @@ export function mountEvidence(container, ctx) {
     ['Contract results', run.status === 'executed' ? 'Experimentally observed' : 'Not established'],
     ['Build execution counts', run.status === 'executed' ? 'Experimentally observed (deterministic operation counts, debug mode)' : 'Not measured'],
     ['Frame, layout and paint cost', record.artifacts?.benchmark ? 'See the break-even section'
-      : record.artifacts?.devtools?.evidence === 'benchmark-measured' ? 'Benchmark measured (imported DevTools profile frames)'
-      : record.artifacts?.devtools ? 'Imported DevTools frames, not labelled as a profile build'
+      : record.artifacts?.devtools?.evidence === 'benchmark-measured' ? 'Benchmark measured (imported profile frames)'
+      : record.artifacts?.devtools ? 'Imported frames, not labelled as a profile build'
+      : Object.values(record.traces ?? {}).some(byVariant => Object.values(byVariant).some(trace =>
+        (trace.steps ?? []).some(step => (step.events ?? []).some(event => event.type === 'paint'))))
+        ? 'Debug-mode paint operation counts (not profile-mode frame times)'
       : 'Not measured in this record'],
     ...Object.entries(analysis.graph.reduce((acc, edge) => {
       const key = edge.support === 'supported' ? `supported:${edge.evidence}` : edge.support;
@@ -34,15 +37,24 @@ export function mountEvidence(container, ctx) {
   const devtools = record.artifacts?.devtools;
   if (devtools?.schema === 'what-if/devtools@1') {
     const profile = devtools.evidence === 'benchmark-measured';
+    const us = value => value == null ? '—' : String(value);
     const frames = (devtools.frames ?? []).map(frame => h('tr', null,
       h('th', { scope: 'row' }, String(frame.number)),
-      h('td', null, String(frame.uiUs)),
-      h('td', null, String(frame.rasterUs)),
-      h('td', null, String(frame.elapsedUs))));
+      h('td', null, us(frame.uiUs)),
+      h('td', null, us(frame.rasterUs)),
+      h('td', null, us(frame.elapsedUs))));
+    const startup = devtools.startup;
+    const startupRows = startup ? [
+      startup.timeToFirstFrameMicros != null ? [h('dt', null, 'Time to first frame'), h('dd', null, `${startup.timeToFirstFrameMicros} µs`)] : null,
+      startup.timeToFirstFrameRasterizedMicros != null ? [h('dt', null, 'Time to first rasterized frame'), h('dd', null, `${startup.timeToFirstFrameRasterizedMicros} µs`)] : null,
+      startup.timeToFrameworkInitMicros != null ? [h('dt', null, 'Time to framework init'), h('dd', null, `${startup.timeToFrameworkInitMicros} µs`)] : null,
+    ].filter(Boolean) : [];
+    const device = devtools.capture?.device;
     container.append(h('div', { class: 'card card-pad', style: { 'margin-bottom': '16px' } },
       h('p', { class: 'kicker' }, 'Runtime capture', h('span', { class: 'dot' }), profile ? 'Benchmark measured' : 'Experimentally observed'),
-      h('h3', { style: { 'margin-top': '6px' } }, 'Imported Flutter DevTools frames'),
-      h('p', { class: 'small muted' }, `${devtools.capture.frames} frames from DevTools ${devtools.capture.devToolsVersion ?? 'unknown'} · ${devtools.capture.mode}. UI and raster times are the snapshot’s own summaries; they do not identify which widgets rebuilt.`),
+      h('h3', { style: { 'margin-top': '6px' } }, 'Imported Flutter timeline'),
+      h('p', { class: 'small muted' }, `${devtools.capture.frames} named Frame events from ${devtools.capture.tool ?? 'DevTools'} · ${devtools.capture.mode}${device ? ` · ${device.name} (${device.platform})` : ''}. Missing UI or raster cells were not present in the trace.`),
+      startupRows.length ? h('dl', { class: 'facts', style: { 'margin-top': '12px' } }, startupRows) : null,
       h('div', { class: 'matrix-wrap', style: { 'margin-top': '12px' } },
         h('table', { class: 'matrix' },
           h('thead', null, h('tr', null, h('th', null, 'Frame'), h('th', null, 'UI (µs)'), h('th', null, 'Raster (µs)'), h('th', null, 'Elapsed (µs)'))),

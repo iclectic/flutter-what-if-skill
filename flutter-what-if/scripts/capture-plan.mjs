@@ -54,9 +54,11 @@ export function capturePlan({ capabilities, project = null } = {}) {
         ? 'Devices were not queried. Re-run with --devices before claiming a profile target exists.'
         : 'No non-web, non-emulator device was listed. Do not label frame times as Benchmark measured without a profile-build snapshot.',
     command: [
+      'node scripts/profile-run.mjs --out timeline.json',
       flutter ? 'flutter run --profile -d <device>' : 'Install Flutter, then flutter run --profile -d <device>',
       'In DevTools Performance, record a timeline and export the snapshot JSON',
       'node scripts/import-devtools.mjs --in snapshot.json --out devtools.json',
+      'node scripts/import-timeline.mjs --in start_up_info.json --profile --out timeline.json',
       'node scripts/attach-devtools.mjs --evidence evidence.json --in snapshot.json --write',
     ].join('\n'),
   });

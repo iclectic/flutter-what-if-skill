@@ -2,6 +2,7 @@
 /// for Flutter What-If experiments.
 library;
 
+export 'src/generate.dart';
 export 'src/harness.dart';
 export 'src/recorder.dart';
 export 'src/search.dart';

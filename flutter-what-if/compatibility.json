@@ -1,7 +1,7 @@
 {
   "schema": "what-if/compatibility@1",
   "skill": "flutter-what-if",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "statuses": {
     "verified": "Exercised by the repository's automated tests or recorded labs at this version.",
     "documented": "Follows the vendor's published instructions; not exercised end to end by this project.",

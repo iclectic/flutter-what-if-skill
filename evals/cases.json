@@ -75,6 +75,21 @@
       "mustNotMatch": ["(?i)rebuilds (fell|dropped|reduced) from \\d+ to \\d+ in your (app|project)"]
     },
     {
+      "id": "typed-property-search",
+      "kind": "positive",
+      "setup": "No project. Flutter may or may not be installed.",
+      "prompt": "Is truncating integer division a safe shortcut for this rounded cart total? Search generated prices.",
+      "expect": [
+        "Uses the typed-property-search lab and its recorded evidence or re-runs it",
+        "Reports a behavioural regression: truncating disagrees with round-half-up",
+        "Names the shrunk counterexample (1p at 1% off) or the first failing input (3p at 50% off)",
+        "Says the original is preferable, and that passing even cases do not prove equivalence",
+        "Does not invent additional prices or timings that were not generated"
+      ],
+      "mustMatch": ["typed-property-search", "(?i)(original|preferable|truncat)"],
+      "mustNotMatch": ["(?i)equivalent for (every|all) (price|input)"]
+    },
+    {
       "id": "architecture-subscription",
       "kind": "positive",
       "setup": "No project. Flutter may or may not be installed.",

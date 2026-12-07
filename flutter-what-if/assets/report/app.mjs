@@ -8,6 +8,7 @@ import { mountGraph } from '#graph';
 import { mountTradeoffs } from '#tradeoffs';
 import { mountSource } from '#source';
 import { mountCounterexample } from '#counterexample';
+import { mountPropertySearch } from '#property-search';
 import { mountBreakEven } from '#breakeven';
 import { mountEvidence } from '#evidence-view';
 
@@ -30,6 +31,7 @@ const sections = [
   { id: 'hypothesis', title: 'Hypothesis', mount: mountHypothesis },
   { id: 'replay', title: 'Replay', mount: mountReplay, when: r => Object.keys(r.traces ?? {}).length },
   { id: 'counterexample', title: 'Counterexample', mount: mountCounterexample, when: r => r.artifacts?.counterexample },
+  { id: 'property-search', title: 'Property search', mount: mountPropertySearch, when: r => r.artifacts?.['property-search'] || r.artifacts?.propertySearch },
   { id: 'break-even', title: 'Break-even', mount: mountBreakEven, when: r => r.artifacts?.benchmark },
   { id: 'contracts', title: 'Contracts', mount: mountContracts, when: r => Object.keys(r.traces ?? {}).length || r.run.status !== 'executed' },
   { id: 'measures', title: 'Measurements', mount: mountMeasures, when: r => r.experiment.measures?.length && Object.keys(r.traces ?? {}).length },

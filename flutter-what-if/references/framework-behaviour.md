@@ -77,9 +77,20 @@ Riverpod select and BlocSelector compare with `==`. Provider select uses `DeepCo
 | Extracting a widget without `const` still rebuilds the extracted widget and its child | `extracted-widget-still-rebuilds` | |
 | `RepaintBoundary` does not prevent the child's `build` from running | `repaint-boundary-does-not-skip-rebuild` | [RepaintBoundary](https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html) |
 | `ListView.builder` constructs only the children in the cache extent | `listview-builder-builds-visible-only` | [ListView.builder](https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html) |
+| `debugOnProfilePaint` records WorkItem paints in debug mode | `debug-paint-counts-are-recorded` | |
+| const WorkItems skip build on toggle but still paint in debug mode | `const-skips-build-not-paint` | |
+| `RepaintBoundary` still rebuilds WorkItem but recorded no WorkItem paint on toggle | `repaint-boundary-skips-paint-not-build` | [RepaintBoundary](https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html) |
 
-These counts are debug-mode widget-test builds. They are not layout, paint or raster cost.
+These counts are debug-mode widget-test builds and `debugOnProfilePaint` operations. They are not layout, paint or raster cost in profile mode.
+
+## Integer rounding
+
+| Behaviour | Claim test | Documentation |
+| --- | --- | --- |
+| 3p at 50% off is 2p rounded half up and 1p truncated | `truncation-disagrees-when-remainder-at-least-50` | |
+| A 0% discount on even pence matches under both rules | `even-division-matches` | |
+| `debugOnRebuildDirtyWidget` records CartTotal without `WhatIf.build` | `auto-instrument-records-cart-total-without-hooks` | |
 
 ## Not covered by a recorded lab
 
-Layout and paint invalidation, profile-mode frame timings on a device, platform channels and navigation. For these, state the package or Flutter version, cite documentation, label the claim *Documented* or *Theoretical*, and add a `[claim:]` test or a DevTools profile capture in the user's workspace before relying on it.
+Layout invalidation, profile-mode frame timings on a physical device, platform channels and navigation. For these, state the package or Flutter version, cite documentation, label the claim *Documented* or *Theoretical*, and add a `[claim:]` test or a DevTools profile capture in the user's workspace before relying on it.

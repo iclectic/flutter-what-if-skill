@@ -1,6 +1,6 @@
 {
   "name": "flutter-what-if",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Bundled engine for the flutter-what-if Agent Skill. Uses only Node.js built-in modules.",
   "type": "module",

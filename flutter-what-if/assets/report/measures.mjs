@@ -5,7 +5,7 @@ export function mountMeasures(container, ctx) {
   container.append(h('div', { class: 'section-head' }, h('div', null,
     h('p', { class: 'kicker' }, 'Measurements', h('span', { class: 'dot' }), 'Observed operation counts'),
     h('h2', { id: 'measures-title' }, 'What changed in the work performed'),
-    h('p', null, 'These are deterministic counts of instrumented build executions in a debug-mode widget test. They describe how much build work was scheduled, not how long frames took.'))));
+    h('p', null, 'These are deterministic counts of instrumented operations in a debug-mode widget test. Build counts describe how much build work was scheduled. Paint counts, when present, come from debugOnProfilePaint. None of them is a profile-mode frame time.'))));
   const wrap = h('div', { class: 'grid-2' });
   container.append(wrap);
   const workloadId = ctx.state.workload ?? analysis.primaryWorkload;

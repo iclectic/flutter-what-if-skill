@@ -129,7 +129,7 @@
           "labels": { "type": "array", "items": { "$ref": "#/$defs/text" } },
           "steps": { "type": "array", "items": { "$ref": "#/$defs/id" } },
           "causes": { "type": "array", "items": { "enum": ["initial", "scheduled", "parent"] } },
-          "event": { "enum": ["build", "initState", "didUpdateWidget", "dispose"], "description": "Which events are counted. Defaults to build executions." }
+          "event": { "enum": ["build", "paint", "initState", "didUpdateWidget", "dispose"], "description": "Which events are counted. Defaults to build executions." }
         }
       }
     },

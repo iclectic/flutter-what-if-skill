@@ -1,6 +1,6 @@
 name: what_if_analysis
 description: Read-only static analysis of Flutter projects for the Flutter What-If Engine. Parses source; never executes it.
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 
 environment:

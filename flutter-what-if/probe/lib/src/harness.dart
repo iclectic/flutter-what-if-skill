@@ -38,6 +38,8 @@ Future<Map<String, Object?>> runWorkload(
   required Observe observe,
   int? seed,
   bool unmountAtEnd = true,
+  bool autoInstrument = false,
+  Set<String>? watch,
   Map<String, Object?> extra = const <String, Object?>{},
 }) async {
   final start = tester.binding.clock.now();
@@ -48,7 +50,9 @@ Future<Map<String, Object?>> runWorkload(
     seed: seed,
     clock: () => tester.binding.clock.now().difference(start),
   );
+  recorder.watch = watch;
   Recorder.activate(recorder);
+  if (autoInstrument) recorder.installAutoHooks();
   try {
     await guardAsync((asyncErrors) async {
       List<String> errors() => [...takeErrors(tester), ...asyncErrors.drain()];
@@ -68,6 +72,7 @@ Future<Map<String, Object?>> runWorkload(
       }
     });
   } finally {
+    recorder.uninstallAutoHooks();
     Recorder.deactivate(recorder);
   }
   return recorder.toJson(extra: extra);

@@ -4,12 +4,20 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
+- Typed property generators shared by the Dart probe and the Node engine: `intBetween`, `boolFlag`, `asciiFrom`, `shrinkInt` and `searchProperty`. Shrinking prefers values closer to zero.
+- Automatic rebuild and debug-mode paint recording (`runWorkload(autoInstrument: true, watch: …)`) via `debugOnRebuildDirtyWidget` and `debugOnProfilePaint`. Paint events are labelled as debug-mode operations, not frame times.
+- Typed property-search laboratory: a truncating integer cart total disagrees with round-half-up. The generator found 3p at 50% off and shrunk it to 1p at 1% off. The original is preferable. CartTotal never calls `WhatIf.build`.
+- Rebuild-rendering paint claims: const rows skip build and still paint; `RepaintBoundary` still rebuilds WorkItem but recorded no row paint on toggle.
+- Profile-mode capture (`scripts/profile-run.mjs`) and Chrome-format timeline import (`scripts/import-timeline.mjs`). Missing Frame events fail instead of inventing timings. A Linux desktop `flutter run --profile --trace-startup` capture of a 32-item ListView harness is recorded at `fixtures/devtools/linux-desktop-profile-startup.json`.
+- Report property-search view, debug-paint labels in replay, and a 4.5:1 body-text contrast check in both themes.
 - Architecture decision reports: `scripts/decision-report.mjs` writes a markdown ADR from an evidence record. The report can copy and download the same document.
 - Runtime capture plans (`scripts/capture-plan.mjs`) and attaching a DevTools snapshot to a record (`scripts/attach-devtools.mjs`) without changing traces or outcomes.
 - Architecture comparison laboratory: the same cart badge in Provider 6.1.5+1, Riverpod 3.5.0 and Bloc 9.1.2. Switching library while watching the whole cart is no meaningful improvement; narrowing the subscription is a verified improvement in all three.
-- Rebuild and rendering laboratory: const children skip the parent update, extraction without const adds rebuilds, RepaintBoundary does not skip `build()`, and ListView.builder builds a window. Paint and raster cost are not measured.
+- Rebuild and rendering laboratory: const children skip the parent update, extraction without const adds rebuilds, RepaintBoundary does not skip `build()`, and ListView.builder builds a window.
 - Probe recordings of parent-linked element trees, shown in the report replay.
 - Presentation mode in the report (`P`).
 - DevTools Performance snapshot import (`scripts/import-devtools.mjs`). Frame times are labelled Benchmark measured only for profile builds.

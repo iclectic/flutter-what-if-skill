@@ -57,6 +57,7 @@ const expectedSections = {
   'break-even': ['hypothesis', 'replay', 'break-even', 'contracts', 'graph', 'tradeoffs', 'source', 'evidence'],
   'architecture-comparison': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
   'rebuild-rendering': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
+  'typed-property-search': ['hypothesis', 'replay', 'property-search', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
 };
 
 test('every laboratory renders without errors or network access', { skip }, async () => {
@@ -156,6 +157,60 @@ test('the evidence section offers an architecture decision report', { skip }, as
   const { page, errors } = await open(files.all, { hash: '#lab-break-even' });
   await page.getByRole('button', { name: 'Download architecture decision report' }).waitFor();
   assert.match(await page.locator('#evidence h3').last().innerText(), /Original implementation preferable/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('body text meets a 4.5:1 contrast ratio in both themes', { skip }, async () => {
+  const luminance = hex => {
+    const rgb = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const theme of ['light', 'dark']) {
+    const { page } = await open(files.all, { colorScheme: theme });
+    await page.locator('.topbar button[aria-label*="theme" i]').first().evaluate((button, want) => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      if ((want === 'dark') !== dark) button.click();
+    }, theme);
+    const colors = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const hex = value => {
+        const probe = document.createElement('span');
+        probe.style.color = value;
+        document.body.append(probe);
+        const rgb = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+        probe.remove();
+        return `#${rgb.map(n => n.toString(16).padStart(2, '0')).join('')}`;
+      };
+      return { ink: hex(css.getPropertyValue('--ink')), paper: hex(css.getPropertyValue('--paper')), muted: hex(css.getPropertyValue('--muted')) };
+    });
+    assert.ok(contrast(colors.ink, colors.paper) >= 7, `${theme} ink/paper ${contrast(colors.ink, colors.paper)}`);
+    assert.ok(contrast(colors.muted, colors.paper) >= 4.5, `${theme} muted/paper ${contrast(colors.muted, colors.paper)}`);
+    await page.close();
+  }
+});
+
+test('the typed property lab shows the generated failing input', { skip: skip || (!recordedIds.includes('typed-property-search') && 'typed-property-search not recorded') }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-typed-property-search' });
+  await page.locator('#property-search').waitFor();
+  assert.match(await page.locator('#property-search h2').innerText(), /generated input|counterexample/i);
+  assert.match(await page.locator('#property-search').innerText(), /1 × 1p at 1% off/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('rebuild-rendering replay labels debug paints separately from builds', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-rebuild-rendering' });
+  await page.getByRole('button', { name: /next/i }).first().click();
+  assert.match(await page.locator('.events h4').first().innerText(), /debug paint/i);
+  assert.ok(await page.getByText('debug paint (not a frame time)').count() > 0);
   assert.deepEqual(errors, []);
   await page.close();
 });

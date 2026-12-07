@@ -11,6 +11,8 @@ Future<Map<String, Object?>> run(WidgetTester tester, String variant) async {
     variant: variant,
     workload: 'toggle',
     app: host(variants[variant]!()),
+    autoInstrument: true,
+    watch: const {'WorkItem', 'ExtractedItem', 'Header', 'RebuildHost'},
     interactions: [
       Interaction('toggle', 'Toggle the header', (t) async {
         await t.tap(find.byKey(const ValueKey('toggle')));
@@ -75,5 +77,38 @@ void main() {
     final trace = await run(tester, 'listview-builder');
     final mount = builds(stepsOf(trace)[0], 'WorkItem').length;
     expect(mount, inInclusiveRange(1, 31));
+  });
+
+  List<Map<String, Object?>> paints(Map<String, Object?> step, [String? label]) =>
+      [
+        for (final e in (step['events']! as List<Object?>).cast<Map<String, Object?>>())
+          if (e['type'] == 'paint' && (label == null || e['label'] == label)) e,
+      ];
+
+  testWidgets(
+      '[claim:debug-paint-counts-are-recorded] debugOnProfilePaint records '
+      'WorkItem paints in debug mode', (tester) async {
+    final trace = await run(tester, 'eager-column');
+    expect(paints(stepsOf(trace)[1], 'WorkItem'), isNotEmpty);
+    expect(
+      (trace['capture']! as Map<String, Object?>)['scope'],
+      contains('not profile-mode frame times'),
+    );
+  });
+
+  testWidgets(
+      '[claim:const-skips-build-not-paint] const WorkItems skip build on '
+      'toggle but still paint in debug mode', (tester) async {
+    final trace = await run(tester, 'const-column');
+    expect(builds(stepsOf(trace)[1], 'WorkItem'), isEmpty);
+    expect(paints(stepsOf(trace)[1], 'WorkItem'), isNotEmpty);
+  });
+
+  testWidgets(
+      '[claim:repaint-boundary-skips-paint-not-build] RepaintBoundary still '
+      'rebuilds WorkItem but records no WorkItem paint on toggle', (tester) async {
+    final trace = await run(tester, 'repaint-boundary');
+    expect(builds(stepsOf(trace)[1], 'WorkItem'), hasLength(32));
+    expect(paints(stepsOf(trace)[1], 'WorkItem'), isEmpty);
   });
 }

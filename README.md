@@ -22,7 +22,7 @@ Sometimes the answer is that the original code was better. The engine is built t
 
 ## The laboratories
 
-Eight built-in labs ship with recorded evidence from real `flutter test` runs (Flutter 3.50.2, Dart 3.14.2, provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2, bloc 9.2.3). They are worked examples and reference points for your own experiments.
+Nine built-in labs ship with recorded evidence from real `flutter test` runs (Flutter 3.50.2, Dart 3.14.2, provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2, bloc 9.2.3). They are worked examples and reference points for your own experiments.
 
 | Lab | Question | What the evidence showed |
 | --- | --- | --- |
@@ -33,7 +33,8 @@ Eight built-in labs ship with recorded evidence from real `flutter test` runs (F
 | Optimisation break-even | Does a `Map` index beat a linear scan? | At the operating point the index was about 12 times slower, so the original is preferable. It only wins at high lookup rates. |
 | Refactoring counterexample | Is replacing `firstWhere` with a `Map` index equivalent? | Not when ids repeat: the map keeps the last duplicate. A first-wins index matches but declares no benefit, so the result is inconclusive. |
 | Architecture comparison | Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds? | Switching library while still watching the whole cart left unrelated badge builds at 4. Selecting the item count dropped them to 0 in Provider, Riverpod and Bloc. |
-| Rebuild and rendering | Would extracting widgets, `const`, `RepaintBoundary` or `ListView.builder` stop this list rebuilding? | `const` dropped row builds on toggle from 32 to 0. Extraction without `const` rose to 64. `RepaintBoundary` stayed at 32. `ListView.builder` built 16 of 32. None of these is a frame time. |
+| Rebuild and rendering | Would extracting widgets, `const`, `RepaintBoundary` or `ListView.builder` stop this list rebuilding? | `const` dropped row builds on toggle from 32 to 0, but those rows still painted. Extraction without `const` rose to 64. `RepaintBoundary` stayed at 32 builds and recorded no row paint on toggle. `ListView.builder` built 16 of 32. None of these is a frame time. |
+| Typed property search | Can a truncating integer cart total replace round-half-up? | No. A seeded generator found 3p at 50% off, then shrunk it to 1p at 1% off (1p rounded, 0p truncated). The original is preferable. Widgets were recorded without `WhatIf.build`. |
 
 ![Counterexample search for the async race, with the minimised sequence and the generated regression test](docs/media/counterexample-desktop-dark.png)
 
@@ -115,6 +116,7 @@ Ask in your own words, or start from one of these:
 - "If I mark these list rows const, or wrap them in RepaintBoundary, will they stop rebuilding?"
 - "Is a `mounted` check enough in `lib/search/search_screen.dart`?"
 - "At what list size does indexing these products start to pay off?"
+- "Is this truncating total equivalent to rounding? Search generated prices."
 - "Explain keys with the built-in lab, at beginner depth."
 
 The agent follows a 17-step workflow (see [`flutter-what-if/SKILL.md`](flutter-what-if/SKILL.md)). It asks before running your project's code, downloading dependencies or applying a change. If Flutter is not available, it says so and limits itself to static analysis, which it labels as inferred.
@@ -129,13 +131,14 @@ node scripts/run.mjs --lab keys-identity --out /tmp/keys.json    # re-run a lab
 node scripts/report.mjs --evidence /tmp/keys.json --out /tmp/keys.html
 node scripts/decision-report.mjs --lab break-even                # architecture decision from recorded evidence
 node scripts/capture-plan.mjs --project ~/code/my_app --devices  # runtime-investigation plan, no capture yet
+node scripts/profile-run.mjs --out timeline.json                 # profile-mode startup timeline on a listed desktop or device (no frames if capture fails)
 ```
 
 ## How results are checked
 
-- 87 Dart tests run the probe, the labs (including 31 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
-- 74 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, architecture decision reports, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
-- Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes and reduced motion, and the absence of horizontal overflow at desktop, tablet and mobile widths.
+- 99 Dart tests run the probe, the labs (including 37 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
+- 85 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, architecture decision reports, packaging, typed generators, profile-run honesty and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
+- Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes, reduced motion, body-text contrast of at least 4.5:1, the property-search view, debug-paint labels, and the absence of horizontal overflow at desktop, tablet and mobile widths.
 - `npm run validate` re-checks every recorded record: source hashes, run status, and outcomes recomputed from the observations.
 
 ```sh

@@ -1,0 +1,135 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "typed-property-search",
+  "laboratory": 9,
+  "title": "Typed Property Search What-If",
+  "question": "Can I replace this rounded cart total with a truncating integer shortcut?",
+  "summary": "A cart line is price in pence, quantity and percent off. The original rounds half up. A truncating integer division looks cheaper and matches the even cases a developer would type. A typed generator draws prices, quantities and discounts, finds a line where they disagree, and shrinks it. The widgets never call WhatIf.build: rebuilds and paints are recorded automatically.",
+  "mode": "regression-investigation",
+  "levels": {
+    "beginner": "If a price times a discount does not divide evenly, rounding up and chopping the fraction give different pennies. The engine tries many prices until it finds one, then simplifies it.",
+    "developer": "roundedTotal is (price × qty × (100 − discount) + 50) ~/ 100. truncatingTotal drops the + 50. They agree whenever the remainder is below 50, including a 0% discount on 199p. They disagree at 3p and 50% off (2p vs 1p). The search uses a portable integer generator, not a list of hand-written workloads.",
+    "internals": "searchProperty draws from the same xorshift as SeededRandom in the Node engine. Shrinking tries 0, bounds, halves toward zero, then neighbours, field by field, keeping only values that reproduce the same failure description. debugOnRebuildDirtyWidget and debugOnProfilePaint record CartTotal without explicit probe calls. Those paint counts are debug-mode operations, not profile-mode frame times."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Replacing round-half-up with truncating integer division changes no displayed total for any price, quantity and discount in range.",
+    "intervention": "Replace (raw + 50) ~/ 100 with raw ~/ 100.",
+    "expected": "No generated line within the search budget makes the totals differ.",
+    "independent": ["The rounding rule in the total"],
+    "dependent": ["The number of pence shown"],
+    "controlled": ["The same CartTotal widget", "Flutter 3.50.2", "price 1..5000, qty 0..20, discount 0..100", "automatic instrumentation of CartTotal"],
+    "constraints": ["The number of pence must match the rounded oracle"],
+    "confounders": ["Whether a shop would ever sell at 3p with 50% off is outside this experiment; the search shows the functions differ if they do"],
+    "acceptance": ["No counterexample within the search budget", "The standard even line matches"],
+    "falsification": ["Any generated line shows a different number of pence from the rounded oracle"],
+    "assumptions": ["The oracle is round half up of the exact rational"]
+  },
+  "baseline": "rounded",
+  "variants": [
+    {
+      "id": "rounded",
+      "label": "Round half up",
+      "summary": "The original total. (price × qty × (100 − discount) + 50) ~/ 100.",
+      "files": ["lib/typed_property/shared.dart"],
+      "variables": 0
+    },
+    {
+      "id": "truncating",
+      "label": "Truncating integer division",
+      "summary": "Drops the + 50. Matches whenever the remainder is below 50.",
+      "intervention": "raw ~/ 100",
+      "hypothesis": "Equivalent to rounding for every line in range.",
+      "files": ["lib/typed_property/shared.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the rounding rule."
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Even division",
+      "description": "Two of 199p at 0% off. The remainder is 0, so both rules agree.",
+      "interactions": [
+        { "id": "set-line", "label": "2 × 199p at 0% off" }
+      ]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "oracle-total",
+      "title": "The pence shown equal the rounded oracle",
+      "description": "Property: displayed total equals round-half-up of price × qty × (100 − discount) / 100.",
+      "kind": "property",
+      "observation": "oracleHolds",
+      "expect": true,
+      "steps": ["set-line"],
+      "category": "visible-output",
+      "essential": true
+    },
+    {
+      "id": "visible-output",
+      "title": "The truncating total shows the same text as rounding",
+      "kind": "differential",
+      "observation": "visible",
+      "category": "visible-output",
+      "essential": true
+    },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "measures": [
+    {
+      "id": "cart-builds",
+      "label": "CartTotal rebuilds after the line is set",
+      "description": "Automatically recorded CartTotal builds. The widget does not call WhatIf.build.",
+      "unit": "builds",
+      "direction": "none",
+      "labels": ["CartTotal"],
+      "steps": ["set-line"]
+    },
+    {
+      "id": "cart-paints",
+      "label": "Debug-mode paints under CartTotal after the line is set",
+      "description": "debugOnProfilePaint counts, labelled as the watched CartTotal ancestor. Not profile-mode frame times.",
+      "unit": "paints",
+      "direction": "none",
+      "labels": ["CartTotal"],
+      "steps": ["set-line"],
+      "event": "paint"
+    }
+  ],
+  "counterexample": {
+    "variant": "truncating",
+    "contract": "oracle-total",
+    "budget": 200,
+    "seed": 11,
+    "alphabet": ["price 1..5000 pence", "qty 0..20", "discount 0..100 percent"]
+  },
+  "graph": {
+    "nodes": [
+      { "id": "inputs", "label": "Price, qty, discount", "layer": 0 },
+      { "id": "remainder", "label": "Remainder ≥ 50?", "layer": 1 },
+      { "id": "rule", "label": "Rounding rule", "layer": 2 },
+      { "id": "shown", "label": "Pence shown", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "inputs", "to": "remainder", "label": "price × qty × (100 − discount) mod 100", "evidence": "observed" },
+      { "from": "remainder", "to": "rule", "label": "Round half up adds 50 before truncating", "evidence": "test", "claim": "truncation-disagrees-when-remainder-at-least-50", "variants": ["rounded"] },
+      { "from": "remainder", "to": "rule", "label": "Integer division drops the remainder", "evidence": "test", "claim": "truncation-disagrees-when-remainder-at-least-50", "variants": ["truncating"] },
+      { "from": "rule", "to": "shown", "label": "The widget prints the integer it computed", "evidence": "observed" }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Match the rounded oracle", "basis": "contracts", "contracts": ["oracle-total", "visible-output", "no-framework-errors"] }
+  ],
+  "test": "test/typed_property_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "Dart integer division", "url": "https://api.dart.dev/dart-core/num/operator_truncate_divide.html" }
+  ],
+  "limitations": [
+    "The search covers price 1..5000 pence, qty 0..20 and discount 0..100. It does not prove equivalence outside that box, and finding no failure would still only bound the budget.",
+    "Rebuild and paint counts come from debug-mode Flutter hooks. They are not profile-mode frame times.",
+    "Whether a catalogue would ever use a 3p line at 50% off is a product question; the experiment only shows the two functions differ on that input."
+  ]
+}

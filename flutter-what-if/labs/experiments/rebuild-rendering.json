@@ -8,7 +8,7 @@
   "mode": "controlled-experiment",
   "levels": {
     "beginner": "When the header changes, Flutter may rebuild the list underneath. Marking a row const says “this row did not change”, so it is left alone. Putting a row in its own widget, or wrapping it in a RepaintBoundary, does not by itself mean that. A builder list only creates the rows you can see.",
-    "developer": "Element.updateChild reuses a child whose widget is identical (operator ==, which const canonicalises). A new ExtractedItem() each build is not identical, so it updates. RepaintBoundary creates a render-object layer; it does not change whether the child’s build method runs. ListView.builder lays out a window of children; a Column builds every child even if they paint off-stage. None of these measurements is a frame time.",
+    "developer": "Element.updateChild reuses a child whose widget is identical (operator ==, which const canonicalises). A new ExtractedItem() each build is not identical, so it updates. RepaintBoundary creates a render-object layer; it does not skip WorkItem.build, but in this debug-mode paint count it recorded no WorkItem paint on toggle. const skipped build and still painted. ListView.builder lays out a window of children. None of these measurements is a frame time.",
     "internals": "The probe records Element.dirty during build: parent-forced updates have dirty == false. const children are skipped in updateChild before build runs, so they do not appear in the trace at all. RepaintBoundary is a SingleChildRenderObjectWidget; its child still receives update. ListView.builder’s SliverChildBuilderDelegate constructs children lazily inside the cache extent."
   },
   "hypothesis": {
@@ -60,7 +60,7 @@
       "files": ["lib/rebuild_rendering/variants.dart"],
       "variables": 1,
       "attribution": "One variable changed: a paint layer around each row.",
-      "limitations": ["Paint invalidation was not measured. This variant exists to show that RepaintBoundary does not skip widget rebuilds."]
+      "limitations": ["This variant exists to show that RepaintBoundary does not skip widget rebuilds. In this debug-mode paint count it recorded no WorkItem paint on toggle; that is not a profile-mode frame time."]
     },
     {
       "id": "listview-builder",
@@ -87,7 +87,8 @@
   ],
   "measures": [
     { "id": "row-builds-on-toggle", "label": "Row builds after the header toggle", "description": "WorkItem and ExtractedItem builds during the toggle step.", "unit": "builds", "direction": "lower", "primary": true, "labels": ["WorkItem", "ExtractedItem"], "steps": ["toggle"] },
-    { "id": "row-builds-on-mount", "label": "Row builds on mount", "unit": "builds", "direction": "lower", "labels": ["WorkItem", "ExtractedItem"], "steps": ["mount"] }
+    { "id": "row-builds-on-mount", "label": "Row builds on mount", "unit": "builds", "direction": "lower", "labels": ["WorkItem", "ExtractedItem"], "steps": ["mount"] },
+    { "id": "row-paints-on-toggle", "label": "Debug-mode row paints after the header toggle", "description": "debugOnProfilePaint counts under WorkItem and ExtractedItem. Not profile-mode frame times.", "unit": "paints", "direction": "none", "labels": ["WorkItem", "ExtractedItem"], "steps": ["toggle"], "event": "paint" }
   ],
   "graph": {
     "nodes": [
@@ -105,7 +106,9 @@
       { "from": "host-build", "to": "row-build", "label": "RepaintBoundary does not skip WorkItem.build", "evidence": "test", "claim": "repaint-boundary-does-not-skip-rebuild", "variants": ["repaint-boundary"], "source": "https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html" },
       { "from": "host-build", "to": "row-build", "label": "ListView.builder constructs a window of children, not all 32", "evidence": "test", "claim": "listview-builder-builds-visible-only", "variants": ["listview-builder"], "source": "https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html" },
       { "from": "identical", "to": "row-build", "label": "Skipped children do not run build", "evidence": "observed", "variants": ["const-column"] },
-      { "from": "row-build", "to": "paint", "label": "A rebuild may or may not repaint; this run did not measure paint", "evidence": "unresolved", "needed": "Profile-mode frame timings or a paint-count probe on a device." }
+      { "from": "row-build", "to": "paint", "label": "const rows skip build but still paint in this debug-mode count", "evidence": "test", "claim": "const-skips-build-not-paint", "variants": ["const-column"] },
+      { "from": "row-build", "to": "paint", "label": "RepaintBoundary still rebuilds WorkItem but recorded no row paint on toggle", "evidence": "test", "claim": "repaint-boundary-skips-paint-not-build", "variants": ["repaint-boundary"] },
+      { "from": "row-build", "to": "paint", "label": "Debug-mode paint of WorkItem is recorded; it is not a frame time", "evidence": "test", "claim": "debug-paint-counts-are-recorded" }
     ]
   },
   "tradeoffs": [
@@ -131,7 +134,7 @@
     { "title": "Performance best practices", "url": "https://docs.flutter.dev/perf/best-practices" }
   ],
   "limitations": [
-    "Counts are debug-mode widget builds of instrumented rows. Paint, layout and raster were not measured.",
+    "Build counts are debug-mode widget builds of instrumented rows. Paint counts come from debugOnProfilePaint in the same widget test; they are not profile-mode frame times.",
     "ListView.builder’s visible window depends on the 120×300 box used in the test, not on a phone screen.",
     "A RepaintBoundary can still help paint cost in profile mode; this experiment only shows it does not skip build()."
   ]

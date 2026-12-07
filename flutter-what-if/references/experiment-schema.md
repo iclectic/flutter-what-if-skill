@@ -1,6 +1,6 @@
 # Experiment, trace and evidence formats
 
-JSON Schemas for experiments and traces live in `assets/schemas/`. `node scripts/validate.mjs FILE…` checks experiments and evidence records, including the cross-references and integrity rules a schema cannot express (source hashes, run status, recomputed outcomes). The eight files in `labs/experiments/` are complete examples.
+JSON Schemas for experiments and traces live in `assets/schemas/`. `node scripts/validate.mjs FILE…` checks experiments and evidence records, including the cross-references and integrity rules a schema cannot express (source hashes, run status, recomputed outcomes). The nine files in `labs/experiments/` are complete examples.
 
 ## Experiment (`what-if/experiment@1`)
 
@@ -16,7 +16,7 @@ Required: `schema`, `id`, `title`, `question`, `mode`, `hypothesis`, `baseline`,
 | `variants[]` | `id`, `label`, `summary`, `files` (relative paths, no `..`), optional `intervention`, `hypothesis`, `variables`, `attribution`, `intendedChanges`, `costs`, `limitations` |
 | `workloads[]` | `id`, `label`, `interactions[]` of `{id, label}`; optional `description`, `seed`. The first workload is primary |
 | `contracts[]` | `id`, `title`, `kind`, `category`, `essential`, and per kind `observation`, `expect`; optional `steps`, `appliesTo`, `description`. See [contracts.md](contracts.md) |
-| `measures[]` | `id`, `label`, `unit`, `direction` (`lower`, `higher`, `none`); optional `primary` (at most one), `labels`, `steps`, `causes`, `event` (`build`, `initState`, `didUpdateWidget`, `dispose`) |
+| `measures[]` | `id`, `label`, `unit`, `direction` (`lower`, `higher`, `none`); optional `primary` (at most one), `labels`, `steps`, `causes`, `event` (`build`, `paint`, `initState`, `didUpdateWidget`, `dispose`) |
 | `graph` | `nodes[]` of `{id, label, layer, detail?}` and `edges[]` of `{from, to, label, evidence, claim?, measure?, source?, needed?, variants?}`. `hypothetical` and `unresolved` edges need `needed` |
 | `tradeoffs[]` | `{id, label, basis}` with `contracts`, `measure` or `assessments` (`{variantId: {rank, note}}`) |
 | `benchmark` | See [benchmarking.md](benchmarking.md) |

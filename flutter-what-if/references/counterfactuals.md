@@ -26,7 +26,9 @@ A counterfactual is the code as it would be if one decision had gone the other w
 
 **Keys and identity.** Compare no key, `ValueKey(stableId)`, `ObjectKey(item)`, `UniqueKey()` and index-derived keys under the operations the list really sees: insert at the top, reload with new instances, reorder, remove. State held in rows (expansion, text fields, animations) is what reveals identity bugs.
 
-**Rebuild and rendering.** `const` constructors, extracting widgets, `RepaintBoundary`, eager `Column` versus `ListView.builder`. The `rebuild-rendering` lab records that const rows skip `updateChild` (32 builds on toggle fall to 0), extraction without const adds a layer of rebuilds (32 becomes 64), `RepaintBoundary` does not skip `build()`, and `ListView.builder` builds a window (16 of 32 on the test surface). Paint and raster cost are not measured there. Measure frame times only in profile mode on a device and label them with the device.
+**Rebuild and rendering.** `const` constructors, extracting widgets, `RepaintBoundary`, eager `Column` versus `ListView.builder`. The `rebuild-rendering` lab records that const rows skip `updateChild` (32 builds on toggle fall to 0) but still paint in the debug-mode count, extraction without const adds a layer of rebuilds (32 becomes 64), `RepaintBoundary` does not skip `build()` and recorded no WorkItem paint on toggle, and `ListView.builder` builds a window (16 of 32 on the test surface). Those paint counts are `debugOnProfilePaint` operations, not profile-mode frame times. Measure frame times only in profile mode on a device or desktop target and label them with the device.
+
+**Typed totals and rounding.** Compare the user's shortcut with an oracle on generated inputs, not only the even cases they typed. The `typed-property-search` lab shows that truncating integer division matches a 0% discount on 199p and disagrees at 1p with 1% off.
 
 **Async.** Compare no guard, a `mounted` check, a latest-request token, cancellation, and debouncing. Drive completion order explicitly with completers so every ordering can be explored (the async-race lab's `FakeSearchApi.resolve(index)`).
 

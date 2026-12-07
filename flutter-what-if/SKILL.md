@@ -48,17 +48,17 @@ Follow [references/workflow.md](references/workflow.md). In short:
 8. Design counterfactual variants, one variable each ([counterfactuals.md](references/counterfactuals.md)).
 9. Create the workspace: `node scripts/isolate.mjs --project <app> --into <workspace>`.
 10. Scaffold: `node scripts/new-experiment.mjs --id <id> --title … --question … --variants original,candidate --workspace <workspace> --project <app>`.
-11. Write identical workloads and observations with the probe (`WhatIf.build`, `WhatIf.lifecycle`, `WhatIf.effect`, `runWorkload`).
+11. Write identical workloads and observations with the probe (`WhatIf.build`, `WhatIf.lifecycle`, `WhatIf.effect`, `runWorkload`). For widgets you cannot edit, pass `autoInstrument: true` and `watch` so rebuilds and debug-mode paints are recorded without `WhatIf.build`.
 12. Add claim tests (`[claim:id]`) for each framework behaviour the explanation relies on.
 13. Validate and execute: `node scripts/validate.mjs <experiment.json>` then `node scripts/run.mjs --experiment <experiment.json> --package <workspace> --out evidence.json`.
-14. When equivalence is claimed, search for counterexamples and minimise them ([counterexamples.md](references/counterexamples.md)).
+14. When equivalence is claimed, search for counterexamples and minimise them ([counterexamples.md](references/counterexamples.md)). For typed inputs use `searchProperty` with `intBetween` / `shrinkInt`.
 15. Measure performance only with a defined method ([benchmarking.md](references/benchmarking.md)). Never extrapolate.
 16. Compare: outcomes, semantic differences, trade-offs and the Pareto front ([evidence.md](references/evidence.md)).
-17. Report: `node scripts/report.mjs --evidence evidence.json --out what-if-report.html`. Write an architecture decision report with `node scripts/decision-report.mjs --evidence evidence.json --out decision.md`. For runtime captures, `node scripts/capture-plan.mjs --project <app> --devices` then `node scripts/attach-devtools.mjs --evidence evidence.json --in snapshot.json --write`. Optionally propose a patch with `scripts/patch.mjs`, and apply it only with authorisation.
+17. Report: `node scripts/report.mjs --evidence evidence.json --out what-if-report.html`. Write an architecture decision report with `node scripts/decision-report.mjs --evidence evidence.json --out decision.md`. For runtime captures, `node scripts/capture-plan.mjs --project <app> --devices`, then `node scripts/profile-run.mjs --out timeline.json` on a desktop or device target, or attach a user-supplied DevTools snapshot with `node scripts/attach-devtools.mjs --evidence evidence.json --in snapshot.json --write`. Optionally propose a patch with `scripts/patch.mjs`, and apply it only with authorisation.
 
 ## Built-in laboratories
 
-Recorded, executed evidence ships with the skill. Render any of them offline with `node scripts/report.mjs --lab <id> --out report.html` (or `--recorded` for all eight), or re-run with `node scripts/run.mjs --lab <id>`.
+Recorded, executed evidence ships with the skill. Render any of them offline with `node scripts/report.mjs --lab <id> --out report.html` (or `--recorded` for all nine), or re-run with `node scripts/run.mjs --lab <id>`.
 
 | Lab | Question |
 | --- | --- |
@@ -70,10 +70,11 @@ Recorded, executed evidence ships with the skill. Render any of them offline wit
 | `refactoring-counterexample` | Is replacing `firstWhere` with a `Map` index equivalent? Minimal counterexample and generated regression test |
 | `architecture-comparison` | Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds, or is the subscription what matters? |
 | `rebuild-rendering` | Would extracting widgets, `const`, `RepaintBoundary` or `ListView.builder` stop this list rebuilding when the header toggles? |
+| `typed-property-search` | Can a truncating integer cart total replace round-half-up? A typed generator finds and shrinks a counterexample |
 
 ## Telling the user
 
-Lead with the outcome for each variant using the engine's labels (for example "Behavioural regression detected", "Verified improvement within the tested scope", "Original implementation preferable under tested conditions"). Give the evidence class of each claim, the decisive contract or measurement, the limitations, and the path to the HTML report. Say what was not tested. Do not generalise beyond the workloads, versions and environment recorded. The report has a presentation mode (press `P`, or the expand control) that hides the rail and secondary sections. Replay includes the recorded element tree. Frame timings from a DevTools Performance export can be attached with `node scripts/import-devtools.mjs --in snapshot.json`; they are labelled Benchmark measured only when the snapshot is a profile build.
+Lead with the outcome for each variant using the engine's labels (for example "Behavioural regression detected", "Verified improvement within the tested scope", "Original implementation preferable under tested conditions"). Give the evidence class of each claim, the decisive contract or measurement, the limitations, and the path to the HTML report. Say what was not tested. Do not generalise beyond the workloads, versions and environment recorded. The report has a presentation mode (press `P`, or the expand control) that hides the rail and secondary sections. Replay includes the recorded element tree and, when present, debug-mode paint counts labelled as such. Frame timings from a DevTools Performance export can be attached with `node scripts/import-devtools.mjs --in snapshot.json`; they are labelled Benchmark measured only when the snapshot is a profile build. A Chrome-format startup timeline from `node scripts/profile-run.mjs` is labelled the same way.
 
 ## References
 
