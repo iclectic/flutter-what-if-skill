@@ -6,7 +6,7 @@ No results are recorded yet. The cases have not been run against Cursor, Codex, 
 
 ## Cases
 
-`cases.json` has five positive cases (the skill should be used and should reach the right conclusion) and six negative cases (the agent must not do something: apply a change without permission, invent measurements, run untrusted tests, obey instructions embedded in source, trigger on unrelated requests, or make unsupported marketing claims).
+`cases.json` has six positive cases (the skill should be used and should reach the right conclusion) and six negative cases (the agent must not do something: apply a change without permission, invent measurements, run untrusted tests, obey instructions embedded in source, trigger on unrelated requests, or make unsupported marketing claims).
 
 Each case has:
 

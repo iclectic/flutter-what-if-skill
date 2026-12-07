@@ -1,6 +1,6 @@
 # Experiment, trace and evidence formats
 
-JSON Schemas for experiments and traces live in `assets/schemas/`. `node scripts/validate.mjs FILE…` checks experiments and evidence records, including the cross-references and integrity rules a schema cannot express (source hashes, run status, recomputed outcomes). The six files in `labs/experiments/` are complete examples.
+JSON Schemas for experiments and traces live in `assets/schemas/`. `node scripts/validate.mjs FILE…` checks experiments and evidence records, including the cross-references and integrity rules a schema cannot express (source hashes, run status, recomputed outcomes). The eight files in `labs/experiments/` are complete examples.
 
 ## Experiment (`what-if/experiment@1`)
 
@@ -38,13 +38,15 @@ Written by the probe for each variant and workload to `$WHAT_IF_OUT/<experiment>
     {
       "index": 1, "id": "add-page", "label": "Tap “+1 page”",
       "events": [{ "seq": 7, "type": "build", "tUs": 0, "label": "PagesPanel", "element": 3, "widget": 3, "sameConfiguration": true, "cause": "scheduled", "state": 2 }],
-      "observations": { "visible": ["Reading session", "…"], "effects": ["analytics.pageAdded {\"total\":1}"] }
+      "observations": { "visible": ["Reading session", "…"], "effects": ["analytics.pageAdded {\"total\":1}"], "tree": [{ "element": 3, "parent": 2, "label": "PagesPanel", "widgetType": "PagesPanel", "state": 2, "instrumented": true }] }
     }
   ]
 }
 ```
 
-Step 0 is the mount; the last step is the unmount unless `unmountAtEnd: false`. Event types are `build`, `lifecycle` (with `event` and `state`) and `effect`. Element and State numbers are stable within a trace, not across traces.
+Step 0 is the mount; the last step is the unmount unless `unmountAtEnd: false`. Event types are `build`, `lifecycle` (with `event` and `state`) and `effect`. Build events include `parent` (the enclosing element's id, found by walking ancestors, because `Element._parent` is private). `observations.tree` lists instrumented elements still active after the step, plus the parent that contains them. Element and State numbers are stable within a trace, not across traces.
+
+Frame timings the user captured in Flutter DevTools are not traces. Convert a Performance snapshot with `node scripts/import-devtools.mjs --in snapshot.json --out devtools.json` and attach it as `artifacts.devtools` (`what-if/devtools@1`). The importer never invents numbers; it labels them Benchmark measured only when `connectedApp.isProfileBuild` is true.
 
 Other artefacts written under the same directory (any `*.json` that is not a trace) are attached to the record by name: `counterexample`, `regression--<experiment>` and so on.
 

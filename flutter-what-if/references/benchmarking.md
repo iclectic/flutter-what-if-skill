@@ -5,7 +5,7 @@ Timing claims need a method, an environment and an uncertainty. Without all thre
 ## What tests can and cannot measure
 
 - `flutter test` runs in debug mode on the host. Build counts, lifecycle events and side effects are deterministic and comparable across variants. Durations are not representative of release performance and must not be reported as frame times.
-- Frame build and raster times need a device or desktop target in profile mode (`flutter run --profile`, DevTools Performance or `flutter drive` with a timeline summary). Record the device, OS, Flutter version and the frames sampled. The skill can analyse a capture the user supplies; it never infers frame times from source.
+- Frame build and raster times need a device or desktop target in profile mode (`flutter run --profile`, DevTools Performance or `flutter drive` with a timeline summary). Record the device, OS, Flutter version and the frames sampled. The skill can analyse a capture the user supplies; it never infers frame times from source. `scripts/import-devtools.mjs` reads a DevTools Performance JSON export and writes a `what-if/devtools@1` artefact. UI and raster microseconds are copied from the snapshot. They are labelled *Benchmark measured* only when `connectedApp.isProfileBuild` is `true`; otherwise they are *Experimentally observed* and the capture mode says the snapshot is not a profile build. A labelled synthetic snapshot used by this repository's tests lives at `fixtures/devtools/performance-snapshot.json`; it is not a device capture.
 - Pure Dart work (lookups, parsing, transformations) can be measured with an AOT-compiled benchmark on the host, which is what the break-even harness does.
 
 ## The break-even harness

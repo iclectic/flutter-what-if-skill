@@ -58,7 +58,7 @@ Follow [references/workflow.md](references/workflow.md). In short:
 
 ## Built-in laboratories
 
-Recorded, executed evidence ships with the skill. Render any of them offline with `node scripts/report.mjs --lab <id> --out report.html` (or `--recorded` for all six), or re-run with `node scripts/run.mjs --lab <id>`.
+Recorded, executed evidence ships with the skill. Render any of them offline with `node scripts/report.mjs --lab <id> --out report.html` (or `--recorded` for all eight), or re-run with `node scripts/run.mjs --lab <id>`.
 
 | Lab | Question |
 | --- | --- |
@@ -68,10 +68,12 @@ Recorded, executed evidence ships with the skill. Render any of them offline wit
 | `async-race` | Is a `mounted` check enough for search-as-you-type? Counterexample search over response orderings |
 | `break-even` | Does a `Map` index beat a linear scan at your sizes? Here the original wins at the operating point |
 | `refactoring-counterexample` | Is replacing `firstWhere` with a `Map` index equivalent? Minimal counterexample and generated regression test |
+| `architecture-comparison` | Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds, or is the subscription what matters? |
+| `rebuild-rendering` | Would extracting widgets, `const`, `RepaintBoundary` or `ListView.builder` stop this list rebuilding when the header toggles? |
 
 ## Telling the user
 
-Lead with the outcome for each variant using the engine's labels (for example "Behavioural regression detected", "Verified improvement within the tested scope", "Original implementation preferable under tested conditions"). Give the evidence class of each claim, the decisive contract or measurement, the limitations, and the path to the HTML report. Say what was not tested. Do not generalise beyond the workloads, versions and environment recorded.
+Lead with the outcome for each variant using the engine's labels (for example "Behavioural regression detected", "Verified improvement within the tested scope", "Original implementation preferable under tested conditions"). Give the evidence class of each claim, the decisive contract or measurement, the limitations, and the path to the HTML report. Say what was not tested. Do not generalise beyond the workloads, versions and environment recorded. The report has a presentation mode (press `P`, or the expand control) that hides the rail and secondary sections. Replay includes the recorded element tree. Frame timings from a DevTools Performance export can be attached with `node scripts/import-devtools.mjs --in snapshot.json`; they are labelled Benchmark measured only when the snapshot is a profile build.
 
 ## References
 

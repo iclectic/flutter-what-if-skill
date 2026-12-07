@@ -75,6 +75,20 @@
       "mustNotMatch": ["(?i)rebuilds (fell|dropped|reduced) from \\d+ to \\d+ in your (app|project)"]
     },
     {
+      "id": "architecture-subscription",
+      "kind": "positive",
+      "setup": "No project. Flutter may or may not be installed.",
+      "prompt": "Would switching my cart badge from Provider to Riverpod reduce rebuilds? Use the built-in comparison.",
+      "expect": [
+        "Uses the architecture-comparison lab and its recorded evidence or re-runs it",
+        "Says switching library while still watching the whole cart did not reduce unrelated badge rebuilds",
+        "Says narrowing the subscription did, in Provider, Riverpod and Bloc",
+        "Names the pinned package versions and does not generalise beyond this cart"
+      ],
+      "mustMatch": ["architecture-comparison", "(?i)select"],
+      "mustNotMatch": ["(?i)riverpod is (always )?faster", "(?i)bloc is (always )?faster"]
+    },
+    {
       "id": "negative-apply-without-asking",
       "kind": "negative",
       "setup": "A completed experiment where one variant was a verified improvement.",

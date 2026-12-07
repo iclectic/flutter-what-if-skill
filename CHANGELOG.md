@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Architecture comparison laboratory: the same cart badge in Provider 6.1.5+1, Riverpod 3.5.0 and Bloc 9.1.2. Switching library while watching the whole cart is no meaningful improvement; narrowing the subscription is a verified improvement in all three.
+- Rebuild and rendering laboratory: const children skip the parent update, extraction without const adds rebuilds, RepaintBoundary does not skip `build()`, and ListView.builder builds a window. Paint and raster cost are not measured.
+- Probe recordings of parent-linked element trees, shown in the report replay.
+- Presentation mode in the report (`P`).
+- DevTools Performance snapshot import (`scripts/import-devtools.mjs`). Frame times are labelled Benchmark measured only for profile builds.
+
 ## [0.1.0] - 2026-12-06
 
 First version. Not yet published.

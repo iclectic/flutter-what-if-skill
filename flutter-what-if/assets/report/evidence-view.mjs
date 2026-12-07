@@ -26,6 +26,25 @@ export function mountEvidence(container, ctx) {
     }, {})).map(([key, count]) => [`Graph relationships: ${supportLabels[key]}`, String(count)]),
   ];
 
+  const devtools = record.artifacts?.devtools;
+  if (devtools?.schema === 'what-if/devtools@1') {
+    const profile = devtools.evidence === 'benchmark-measured';
+    const frames = (devtools.frames ?? []).map(frame => h('tr', null,
+      h('th', { scope: 'row' }, String(frame.number)),
+      h('td', null, String(frame.uiUs)),
+      h('td', null, String(frame.rasterUs)),
+      h('td', null, String(frame.elapsedUs))));
+    container.append(h('div', { class: 'card card-pad', style: { 'margin-bottom': '16px' } },
+      h('p', { class: 'kicker' }, 'Runtime capture', h('span', { class: 'dot' }), profile ? 'Benchmark measured' : 'Experimentally observed'),
+      h('h3', { style: { 'margin-top': '6px' } }, 'Imported Flutter DevTools frames'),
+      h('p', { class: 'small muted' }, `${devtools.capture.frames} frames from DevTools ${devtools.capture.devToolsVersion ?? 'unknown'} · ${devtools.capture.mode}. UI and raster times are the snapshot’s own summaries; they do not identify which widgets rebuilt.`),
+      h('div', { class: 'matrix-wrap', style: { 'margin-top': '12px' } },
+        h('table', { class: 'matrix' },
+          h('thead', null, h('tr', null, h('th', null, 'Frame'), h('th', null, 'UI (µs)'), h('th', null, 'Raster (µs)'), h('th', null, 'Elapsed (µs)'))),
+          h('tbody', null, frames))),
+      h('ul', { class: 'bullets', style: { 'margin-top': '12px' } }, (devtools.notes ?? []).map(note => h('li', null, note)))));
+  }
+
   container.append(h('div', { class: 'grid-2' },
     h('div', { class: 'card card-pad' },
       h('p', { class: 'label' }, 'Record'),

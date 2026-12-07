@@ -1,0 +1,152 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "architecture-comparison",
+  "laboratory": 7,
+  "title": "Architecture Comparison What-If",
+  "question": "Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds, or is the subscription what matters?",
+  "summary": "The same cart and the same six interactions are implemented six times: Provider watch and select, Riverpod watch and select, BlocBuilder and BlocSelector. Versions are pinned. Switching library while keeping a broad subscription does not reduce badge rebuilds; narrowing the subscription does, in all three libraries.",
+  "mode": "architecture-comparison",
+  "levels": {
+    "beginner": "Three popular Flutter libraries can share data with the screen. Listening to everything redraws the badge when a coupon changes. Listening only to the item count does not. That difference shows up in Provider, Riverpod and Bloc alike.",
+    "developer": "Each library exposes a broad listener (watch, ref.watch, BlocBuilder) and a filtered one (select, provider.select, BlocSelector). On an immutable CartData, the three filtered APIs skip coupon and gift-wrap notifications. The three broad APIs rebuild. Changing library without changing subscription breadth is a two-variable swap and is not attributed to either library being “lighter”.",
+    "internals": "Provider watch and Riverpod watch both mark the dependent dirty on every notification. Provider select compares with DeepCollectionEquality; Riverpod select compares with ==; BlocSelector compares the selected value with ==. For an int count those three comparisons agree. Rebuild cause is still Element.dirty via the library’s InheritedWidget or StreamBuilder equivalent."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "On this cart, narrowing the badge subscription reduces unrelated rebuilds in Provider, Riverpod and Bloc. Replacing Provider watch with Riverpod watch or BlocBuilder does not.",
+    "intervention": "Implement the same CartData, chrome and workload six times, changing the library and whether the badge filters notifications.",
+    "expected": "The three selective variants drop badge builds on coupon and gift-wrap to zero and keep the count correct. The three broad variants match each other.",
+    "independent": ["The state-management library", "Whether the badge filters notifications"],
+    "dependent": ["Builds of CartBadge and BadgeIcon", "The badge count after every interaction", "Visible text"],
+    "controlled": ["provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2, bloc 9.2.3, Flutter 3.50.2", "Immutable CartData in every variant", "The same six-interaction workload", "One frame pumped after every interaction"],
+    "constraints": ["The badge must always show the number of items"],
+    "confounders": ["CartChrome rebuilds on every change because the screen listens broadly; const CartBadge() is what lets a filtered badge skip those parent updates", "Debug-mode widget tests are not frame timings"],
+    "acceptance": ["Every essential contract passes on the selective variants", "Unrelated badge builds fall on the selective variants and do not fall on the broad-library swaps"],
+    "falsification": ["A selective variant shows the wrong count", "A broad-library swap reduces unrelated badge builds", "Visible text differs from the Provider watch baseline"],
+    "assumptions": ["CartData is replaced, never mutated in place"]
+  },
+  "baseline": "provider-watch",
+  "variants": [
+    {
+      "id": "provider-watch",
+      "label": "Provider watch",
+      "summary": "The original. CartBadge calls context.watch<CartModel>().",
+      "files": ["lib/architecture_comparison/provider_watch.dart"],
+      "variables": 0
+    },
+    {
+      "id": "provider-select",
+      "label": "Provider select",
+      "summary": "Same library; the badge selects items.length.",
+      "intervention": "context.select<CartModel, int>((m) => m.cart.items.length)",
+      "files": ["lib/architecture_comparison/provider_select.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the Provider subscription API."
+    },
+    {
+      "id": "riverpod-watch",
+      "label": "Riverpod watch",
+      "summary": "flutter_riverpod 3.5.0 with ref.watch of the whole CartData.",
+      "intervention": "Replace Provider with NotifierProvider and ref.watch(cartProvider).",
+      "files": ["lib/architecture_comparison/riverpod_watch.dart"],
+      "variables": 2,
+      "attribution": "Library and widget type change; subscription breadth is the same as the baseline."
+    },
+    {
+      "id": "riverpod-select",
+      "label": "Riverpod select",
+      "summary": "ref.watch(cartProvider.select((c) => c.items.length)).",
+      "intervention": "Riverpod plus a filtered subscription.",
+      "files": ["lib/architecture_comparison/riverpod_select.dart"],
+      "variables": 2,
+      "attribution": "Library and subscription both change. Relative to riverpod-watch only the subscription changes."
+    },
+    {
+      "id": "bloc-builder",
+      "label": "BlocBuilder",
+      "summary": "flutter_bloc 9.1.2 Cubit with BlocBuilder over the whole CartData.",
+      "intervention": "Replace Provider with Cubit and BlocBuilder.",
+      "files": ["lib/architecture_comparison/bloc_builder.dart"],
+      "variables": 2,
+      "attribution": "Library and widget type change; subscription breadth is the same as the baseline."
+    },
+    {
+      "id": "bloc-selector",
+      "label": "BlocSelector",
+      "summary": "BlocSelector of items.length on the same Cubit.",
+      "intervention": "Cubit plus a filtered subscription.",
+      "files": ["lib/architecture_comparison/bloc_selector.dart"],
+      "variables": 2,
+      "attribution": "Library and subscription both change. Relative to bloc-builder only the subscription changes."
+    }
+  ],
+  "workloads": [
+    {
+      "id": "standard",
+      "label": "Six cart changes",
+      "description": "Two items, a coupon, a third item, gift wrap and a removal. Coupon and gift wrap do not change the count.",
+      "interactions": [
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "apply-coupon", "label": "Apply a coupon", "milestone": "Count unchanged" },
+        { "id": "add-item", "label": "Add an item" },
+        { "id": "gift-wrap", "label": "Turn gift wrap on", "milestone": "Count unchanged" },
+        { "id": "remove-item", "label": "Remove the last item" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "Visible text matches the Provider watch baseline after every interaction", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true },
+    { "id": "badge-matches-cart", "title": "The badge shows the number of items in the cart", "kind": "property", "observation": "badgeMatchesCart", "expect": true, "category": "state-transition", "essential": true },
+    { "id": "no-framework-errors", "title": "No framework or library errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "measures": [
+    { "id": "unrelated-badge-builds", "label": "Badge builds on unrelated changes", "description": "CartBadge and BadgeIcon builds while a coupon is applied and gift wrap is toggled.", "unit": "builds", "direction": "lower", "primary": true, "labels": ["CartBadge", "BadgeIcon"], "steps": ["apply-coupon", "gift-wrap"] },
+    { "id": "badge-builds", "label": "All badge builds", "unit": "builds", "direction": "lower", "labels": ["CartBadge", "BadgeIcon"] }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "change", "label": "CartData replaced", "detail": "notifyListeners, provider emit, or Cubit emit", "layer": 0 },
+      { "id": "filter", "label": "Subscription filter", "detail": "none, select, or BlocSelector", "layer": 1 },
+      { "id": "badge", "label": "Badge rebuilds", "layer": 2 },
+      { "id": "count", "label": "Badge count", "layer": 3 }
+    ],
+    "edges": [
+      { "from": "change", "to": "badge", "label": "Provider watch rebuilds on every notification", "evidence": "test", "claim": "provider-watch-rebuilds-on-any-notification", "variants": ["provider-watch"], "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html" },
+      { "from": "change", "to": "filter", "label": "Provider select re-runs the selector", "evidence": "test", "claim": "provider-select-filters-notifications", "variants": ["provider-select"], "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html" },
+      { "from": "change", "to": "badge", "label": "ref.watch rebuilds when CartData is replaced", "evidence": "test", "claim": "riverpod-watch-rebuilds-on-any-state", "variants": ["riverpod-watch"], "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/WidgetRef/watch.html" },
+      { "from": "change", "to": "filter", "label": "Riverpod select compares the count with ==", "evidence": "test", "claim": "riverpod-select-filters", "variants": ["riverpod-select"], "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/ProviderListenableSelect/select.html" },
+      { "from": "change", "to": "badge", "label": "BlocBuilder rebuilds on every emit", "evidence": "test", "claim": "bloc-builder-rebuilds-on-any-emit", "variants": ["bloc-builder"], "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocBuilder-class.html" },
+      { "from": "change", "to": "filter", "label": "BlocSelector compares the count with ==", "evidence": "test", "claim": "bloc-selector-filters", "variants": ["bloc-selector"], "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocSelector-class.html" },
+      { "from": "filter", "to": "badge", "label": "An unchanged count does not mark the badge dirty", "evidence": "observed", "variants": ["provider-select", "riverpod-select", "bloc-selector"] },
+      { "from": "badge", "to": "count", "label": "A rebuilt badge shows the current length", "evidence": "observed" }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "Correctness", "basis": "contracts", "contracts": ["visible-output", "badge-matches-cart", "no-framework-errors"] },
+    { "id": "rebuild-scope", "label": "Badge builds on unrelated changes", "basis": "measure", "measure": "unrelated-badge-builds" },
+    {
+      "id": "boilerplate", "label": "Types and wiring", "basis": "assessment",
+      "assessments": {
+        "provider-watch": { "rank": 0, "note": "ChangeNotifier and one watch call." },
+        "provider-select": { "rank": 0, "note": "One select call." },
+        "riverpod-watch": { "rank": 1, "note": "Notifier, NotifierProvider, ProviderScope, ConsumerWidget." },
+        "riverpod-select": { "rank": 1, "note": "The same, plus select." },
+        "bloc-builder": { "rank": 1, "note": "Cubit, BlocProvider and a builder widget." },
+        "bloc-selector": { "rank": 1, "note": "Cubit, BlocProvider and a selector widget." }
+      }
+    }
+  ],
+  "test": "test/architecture_comparison_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "provider 6.1.5+1", "url": "https://pub.dev/packages/provider/versions/6.1.5+1" },
+    { "title": "flutter_riverpod 3.5.0", "url": "https://pub.dev/packages/flutter_riverpod/versions/3.5.0" },
+    { "title": "flutter_bloc 9.1.2", "url": "https://pub.dev/packages/flutter_bloc/versions/9.1.2" }
+  ],
+  "limitations": [
+    "Build counts come from a debug-mode widget test of one cart screen. They are not frame timings and not a ranking of the libraries.",
+    "Each selective variant also changes library relative to the Provider watch baseline. Attribution of the rebuild drop is to the subscription, because the same-library broad variants do not drop.",
+    "Riverpod select and BlocSelector compare with ==; Provider select uses DeepCollectionEquality. That difference is not exercised here because the selected value is an int."
+  ]
+}

@@ -31,7 +31,7 @@ Every finding is *Statically inferred*, with a file, line, column, enclosing cla
 | `map-index-literal` | consider | `{for (…) key: value}` index, which keeps the last duplicate |
 | `object-key` | consider | `ObjectKey` in `build` |
 | `broad-set-state-scope` | consider | A State with `setState` whose `build` creates eight or more widgets |
-| `provider-watch`, `provider-select`, `riverpod-watch`, `riverpod-select` | info | Subscription inventory |
+| `provider-watch`, `provider-select`, `riverpod-watch`, `riverpod-select`, `bloc-builder`, `bloc-selector` | info | Subscription inventory; Riverpod and Bloc findings suggest the architecture-comparison lab |
 | `linear-lookup` | info | `firstWhere` or `where(...).first` |
 
 The report also lists widgets, States (with their widget) and models (`ChangeNotifier`, `ValueNotifier`, `Notifier`, `AsyncNotifier`, `StateNotifier`, `Cubit`, `Bloc`), and ranks lab suggestions by severity.

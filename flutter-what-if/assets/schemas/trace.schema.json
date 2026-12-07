@@ -46,6 +46,7 @@
                 "element": { "type": "integer" },
                 "widget": { "type": "integer" },
                 "state": { "type": "integer" },
+                "parent": { "type": "integer" },
                 "sameConfiguration": { "type": "boolean" },
                 "event": { "type": "string", "maxLength": 100 },
                 "detail": { "type": "object" }
@@ -58,7 +59,22 @@
             "properties": {
               "errors": { "type": "array", "items": { "type": "string" } },
               "effects": { "type": "array", "items": { "type": "string" } },
-              "visible": { "type": "array", "items": { "type": "string" } }
+              "visible": { "type": "array", "items": { "type": "string" } },
+              "tree": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["element", "label", "widgetType"],
+                  "properties": {
+                    "element": { "type": "integer" },
+                    "parent": { "type": "integer" },
+                    "label": { "type": "string" },
+                    "widgetType": { "type": "string" },
+                    "state": { "type": "integer" },
+                    "instrumented": { "type": "boolean" }
+                  }
+                }
+              }
             }
           }
         }

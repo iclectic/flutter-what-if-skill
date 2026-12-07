@@ -55,6 +55,8 @@ const expectedSections = {
   'state-ownership': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
   'async-race': ['hypothesis', 'replay', 'counterexample', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
   'break-even': ['hypothesis', 'replay', 'break-even', 'contracts', 'graph', 'tradeoffs', 'source', 'evidence'],
+  'architecture-comparison': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
+  'rebuild-rendering': ['hypothesis', 'replay', 'contracts', 'measures', 'graph', 'tradeoffs', 'source', 'evidence'],
 };
 
 test('every laboratory renders without errors or network access', { skip }, async () => {
@@ -136,6 +138,25 @@ test('themes switch and reduced motion disables smooth scrolling', { skip }, asy
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   await page.locator('.topbar button[aria-label*="theme" i]').first().click();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+  await page.close();
+});
+
+test('presentation mode hides the rail and secondary sections', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-state-ownership' });
+  await page.getByRole('button', { name: 'Enter presentation mode' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.present), 'true');
+  assert.equal(await page.locator('.rail').evaluate(el => getComputedStyle(el).display), 'none');
+  await page.keyboard.press('p');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.present), 'false');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('replay shows the recorded element tree for the architecture lab', { skip }, async () => {
+  const { page, errors } = await open(files.all, { hash: '#lab-architecture-comparison' });
+  await page.locator('.tree .tnode').first().waitFor();
+  assert.ok(await page.locator('.tree .tnode').count() > 0);
+  assert.deepEqual(errors, []);
   await page.close();
 });
 

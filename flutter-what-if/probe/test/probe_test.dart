@@ -80,6 +80,13 @@ void main() {
     expect(events(0).first['event'], 'initState');
     expect(bump.first['element'],
         events(0).firstWhere((e) => e['type'] == 'build')['element']);
+    final mountBuilds = events(0).where((e) => e['type'] == 'build').toList();
+    expect(mountBuilds.last['parent'], mountBuilds.first['element']);
+    final tree = observations(0)['tree']! as List<Object?>;
+    expect(
+      tree.map((n) => (n! as Map)['label']).toList(),
+      containsAll(<String>['Holder', 'Leaf']),
+    );
     expect(bump.first['state'], isNotNull);
     expect(bump.last['sameConfiguration'], isFalse);
     expect(observations(1)['visible'], <String>['leaf 1']);

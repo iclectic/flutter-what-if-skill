@@ -427,6 +427,13 @@ class _FindingVisitor extends RecursiveAstVisitor<void> {
       // Without resolution, `Foo(...)` parses as an invocation rather than an instance creation.
       _checkKey(node, name, node.argumentList);
       if (inventory.stateful.containsKey(name)) _checkListItem(node, name, node.argumentList);
+      if (name == 'BlocBuilder' || name == 'BlocSelector') {
+        _add(node, name == 'BlocSelector' ? 'bloc-selector' : 'bloc-builder', severity: 'info', lab: 'architecture-comparison',
+            confidence: 'medium',
+            message: name == 'BlocSelector'
+                ? 'BlocSelector rebuilds only when the selected value changes (compared with ==).'
+                : 'BlocBuilder rebuilds this widget on every Cubit or Bloc emit.');
+      }
     } else if (name == 'setState' && target == null) {
       _checkSetStateAfterAwait(node);
     } else if (targetName == 'context' && name == 'watch') {
@@ -446,7 +453,7 @@ class _FindingVisitor extends RecursiveAstVisitor<void> {
     } else if (targetName == 'ref' && name == 'watch') {
       final argument = node.argumentList.arguments.firstOrNull;
       final selects = argument is MethodInvocation && argument.methodName.name == 'select';
-      _add(node, selects ? 'riverpod-select' : 'riverpod-watch', severity: 'info', lab: 'provider-subscription',
+      _add(node, selects ? 'riverpod-select' : 'riverpod-watch', severity: 'info', lab: 'architecture-comparison',
           confidence: 'high',
           message: selects
               ? 'ref.watch(provider.select(...)) rebuilds only when the selected value changes (compared with ==).'
@@ -633,6 +640,8 @@ List<Map<String, Object?>> _suggest(List<Map<String, Object?>> findings) {
   const reasons = {
     'state-ownership': 'setState rebuilds more than may depend on the change. Compare state owners and measure rebuild counts.',
     'provider-subscription': 'Widgets subscribe to models. Compare watch, select and Consumer for missed updates and avoidable rebuilds.',
+    'architecture-comparison': 'The same screen is implemented with Provider, Riverpod and Bloc. Compare subscription breadth before changing library.',
+    'rebuild-rendering': 'Parent rebuilds a list. Compare const, extraction, RepaintBoundary and ListView.builder; none of these is a frame time.',
     'keys-identity': 'Stateful items are matched by position or by unstable keys. Check whether State follows the item.',
     'async-race': 'Results are applied after an await without a guard. Search for orderings that leak stale results or errors.',
     'break-even': 'Linear lookups. Measure where, if anywhere, an index becomes faster at your sizes.',
@@ -640,7 +649,7 @@ List<Map<String, Object?>> _suggest(List<Map<String, Object?>> findings) {
   };
   final byLab = <String, List<Map<String, Object?>>>{};
   for (final finding in findings) {
-    if (finding['severity'] == 'info' && finding['lab'] != 'provider-subscription') continue;
+    if (finding['severity'] == 'info' && finding['lab'] != 'provider-subscription' && finding['lab'] != 'architecture-comparison') continue;
     byLab.putIfAbsent(finding['lab']! as String, () => []).add(finding);
   }
   int weight(List<Map<String, Object?>> list) =>

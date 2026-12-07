@@ -51,17 +51,21 @@
     },
     {
       "name": "flutter_riverpod",
-      "pinned": null,
-      "status": "unverified",
-      "evidence": null,
-      "note": "Static analysis recognises watch and select calls; no recorded lab."
+      "pinned": "3.5.0",
+      "status": "verified",
+      "evidence": "labs/test/architecture_comparison_test.dart"
     },
     {
       "name": "flutter_bloc",
-      "pinned": null,
-      "status": "unverified",
-      "evidence": null,
-      "note": "Static analysis recognises Bloc and Cubit models; no recorded lab."
+      "pinned": "9.1.2",
+      "status": "verified",
+      "evidence": "labs/test/architecture_comparison_test.dart"
+    },
+    {
+      "name": "bloc",
+      "pinned": "9.2.3",
+      "status": "verified",
+      "evidence": "labs/test/architecture_comparison_test.dart"
     }
   ],
   "browsers": [

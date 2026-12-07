@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const skillRoot = join(repoRoot, 'flutter-what-if');
 export const fixtures = join(repoRoot, 'fixtures');
-export const recordedIds = ['state-ownership', 'provider-subscription', 'keys-identity', 'async-race', 'break-even', 'refactoring-counterexample'];
+export const recordedIds = readdirSync(join(skillRoot, 'assets', 'recorded'))
+  .filter(name => name.endsWith('.json'))
+  .map(name => name.slice(0, -5))
+  .sort();
 
 export const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 export const recorded = id => readJson(join(skillRoot, 'assets', 'recorded', `${id}.json`));

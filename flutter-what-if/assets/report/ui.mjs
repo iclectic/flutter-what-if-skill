@@ -56,6 +56,8 @@ const paths = {
   question: 'M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.1-1.5 2.1v.7M12 18.2v.1',
   delta: 'M12 4.5L20 19H4z',
   copy: 'M9 9h10v10H9zM5 15V5h10',
+  expand: 'M8 3H3v5M21 3h-5v5M8 21H3v-5M21 21h-5v-5',
+  compress: 'M3 8h5V3M16 3h5v5M3 16h5v5M16 21h5v-5',
 };
 
 export function icon(name, label) {

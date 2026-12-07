@@ -1,0 +1,6725 @@
+{
+ "schema": "what-if/evidence@1",
+ "id": "architecture-comparison--2026-12-07T23-01-55-439Z",
+ "experiment": {
+  "schema": "what-if/experiment@1",
+  "id": "architecture-comparison",
+  "laboratory": 7,
+  "title": "Architecture Comparison What-If",
+  "question": "Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds, or is the subscription what matters?",
+  "summary": "The same cart and the same six interactions are implemented six times: Provider watch and select, Riverpod watch and select, BlocBuilder and BlocSelector. Versions are pinned. Switching library while keeping a broad subscription does not reduce badge rebuilds; narrowing the subscription does, in all three libraries.",
+  "mode": "architecture-comparison",
+  "levels": {
+   "beginner": "Three popular Flutter libraries can share data with the screen. Listening to everything redraws the badge when a coupon changes. Listening only to the item count does not. That difference shows up in Provider, Riverpod and Bloc alike.",
+   "developer": "Each library exposes a broad listener (watch, ref.watch, BlocBuilder) and a filtered one (select, provider.select, BlocSelector). On an immutable CartData, the three filtered APIs skip coupon and gift-wrap notifications. The three broad APIs rebuild. Changing library without changing subscription breadth is a two-variable swap and is not attributed to either library being “lighter”.",
+   "internals": "Provider watch and Riverpod watch both mark the dependent dirty on every notification. Provider select compares with DeepCollectionEquality; Riverpod select compares with ==; BlocSelector compares the selected value with ==. For an int count those three comparisons agree. Rebuild cause is still Element.dirty via the library’s InheritedWidget or StreamBuilder equivalent."
+  },
+  "hypothesis": {
+   "origin": "agent-generated",
+   "statement": "On this cart, narrowing the badge subscription reduces unrelated rebuilds in Provider, Riverpod and Bloc. Replacing Provider watch with Riverpod watch or BlocBuilder does not.",
+   "intervention": "Implement the same CartData, chrome and workload six times, changing the library and whether the badge filters notifications.",
+   "expected": "The three selective variants drop badge builds on coupon and gift-wrap to zero and keep the count correct. The three broad variants match each other.",
+   "independent": [
+    "The state-management library",
+    "Whether the badge filters notifications"
+   ],
+   "dependent": [
+    "Builds of CartBadge and BadgeIcon",
+    "The badge count after every interaction",
+    "Visible text"
+   ],
+   "controlled": [
+    "provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2, bloc 9.2.3, Flutter 3.50.2",
+    "Immutable CartData in every variant",
+    "The same six-interaction workload",
+    "One frame pumped after every interaction"
+   ],
+   "constraints": [
+    "The badge must always show the number of items"
+   ],
+   "confounders": [
+    "CartChrome rebuilds on every change because the screen listens broadly; const CartBadge() is what lets a filtered badge skip those parent updates",
+    "Debug-mode widget tests are not frame timings"
+   ],
+   "acceptance": [
+    "Every essential contract passes on the selective variants",
+    "Unrelated badge builds fall on the selective variants and do not fall on the broad-library swaps"
+   ],
+   "falsification": [
+    "A selective variant shows the wrong count",
+    "A broad-library swap reduces unrelated badge builds",
+    "Visible text differs from the Provider watch baseline"
+   ],
+   "assumptions": [
+    "CartData is replaced, never mutated in place"
+   ]
+  },
+  "baseline": "provider-watch",
+  "variants": [
+   {
+    "id": "provider-watch",
+    "label": "Provider watch",
+    "summary": "The original. CartBadge calls context.watch<CartModel>().",
+    "files": [
+     "lib/architecture_comparison/provider_watch.dart"
+    ],
+    "variables": 0
+   },
+   {
+    "id": "provider-select",
+    "label": "Provider select",
+    "summary": "Same library; the badge selects items.length.",
+    "intervention": "context.select<CartModel, int>((m) => m.cart.items.length)",
+    "files": [
+     "lib/architecture_comparison/provider_select.dart"
+    ],
+    "variables": 1,
+    "attribution": "One variable changed: the Provider subscription API."
+   },
+   {
+    "id": "riverpod-watch",
+    "label": "Riverpod watch",
+    "summary": "flutter_riverpod 3.5.0 with ref.watch of the whole CartData.",
+    "intervention": "Replace Provider with NotifierProvider and ref.watch(cartProvider).",
+    "files": [
+     "lib/architecture_comparison/riverpod_watch.dart"
+    ],
+    "variables": 2,
+    "attribution": "Library and widget type change; subscription breadth is the same as the baseline."
+   },
+   {
+    "id": "riverpod-select",
+    "label": "Riverpod select",
+    "summary": "ref.watch(cartProvider.select((c) => c.items.length)).",
+    "intervention": "Riverpod plus a filtered subscription.",
+    "files": [
+     "lib/architecture_comparison/riverpod_select.dart"
+    ],
+    "variables": 2,
+    "attribution": "Library and subscription both change. Relative to riverpod-watch only the subscription changes."
+   },
+   {
+    "id": "bloc-builder",
+    "label": "BlocBuilder",
+    "summary": "flutter_bloc 9.1.2 Cubit with BlocBuilder over the whole CartData.",
+    "intervention": "Replace Provider with Cubit and BlocBuilder.",
+    "files": [
+     "lib/architecture_comparison/bloc_builder.dart"
+    ],
+    "variables": 2,
+    "attribution": "Library and widget type change; subscription breadth is the same as the baseline."
+   },
+   {
+    "id": "bloc-selector",
+    "label": "BlocSelector",
+    "summary": "BlocSelector of items.length on the same Cubit.",
+    "intervention": "Cubit plus a filtered subscription.",
+    "files": [
+     "lib/architecture_comparison/bloc_selector.dart"
+    ],
+    "variables": 2,
+    "attribution": "Library and subscription both change. Relative to bloc-builder only the subscription changes."
+   }
+  ],
+  "workloads": [
+   {
+    "id": "standard",
+    "label": "Six cart changes",
+    "description": "Two items, a coupon, a third item, gift wrap and a removal. Coupon and gift wrap do not change the count.",
+    "interactions": [
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "milestone": "Count unchanged"
+     },
+     {
+      "id": "add-item",
+      "label": "Add an item"
+     },
+     {
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "milestone": "Count unchanged"
+     },
+     {
+      "id": "remove-item",
+      "label": "Remove the last item"
+     }
+    ]
+   }
+  ],
+  "contracts": [
+   {
+    "id": "visible-output",
+    "title": "Visible text matches the Provider watch baseline after every interaction",
+    "kind": "differential",
+    "observation": "visible",
+    "category": "visible-output",
+    "essential": true
+   },
+   {
+    "id": "badge-matches-cart",
+    "title": "The badge shows the number of items in the cart",
+    "kind": "property",
+    "observation": "badgeMatchesCart",
+    "expect": true,
+    "category": "state-transition",
+    "essential": true
+   },
+   {
+    "id": "no-framework-errors",
+    "title": "No framework or library errors are raised",
+    "kind": "no-errors",
+    "category": "error-handling",
+    "essential": true
+   }
+  ],
+  "measures": [
+   {
+    "id": "unrelated-badge-builds",
+    "label": "Badge builds on unrelated changes",
+    "description": "CartBadge and BadgeIcon builds while a coupon is applied and gift wrap is toggled.",
+    "unit": "builds",
+    "direction": "lower",
+    "primary": true,
+    "labels": [
+     "CartBadge",
+     "BadgeIcon"
+    ],
+    "steps": [
+     "apply-coupon",
+     "gift-wrap"
+    ]
+   },
+   {
+    "id": "badge-builds",
+    "label": "All badge builds",
+    "unit": "builds",
+    "direction": "lower",
+    "labels": [
+     "CartBadge",
+     "BadgeIcon"
+    ]
+   }
+  ],
+  "graph": {
+   "nodes": [
+    {
+     "id": "change",
+     "label": "CartData replaced",
+     "detail": "notifyListeners, provider emit, or Cubit emit",
+     "layer": 0
+    },
+    {
+     "id": "filter",
+     "label": "Subscription filter",
+     "detail": "none, select, or BlocSelector",
+     "layer": 1
+    },
+    {
+     "id": "badge",
+     "label": "Badge rebuilds",
+     "layer": 2
+    },
+    {
+     "id": "count",
+     "label": "Badge count",
+     "layer": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "change",
+     "to": "badge",
+     "label": "Provider watch rebuilds on every notification",
+     "evidence": "test",
+     "claim": "provider-watch-rebuilds-on-any-notification",
+     "variants": [
+      "provider-watch"
+     ],
+     "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html"
+    },
+    {
+     "from": "change",
+     "to": "filter",
+     "label": "Provider select re-runs the selector",
+     "evidence": "test",
+     "claim": "provider-select-filters-notifications",
+     "variants": [
+      "provider-select"
+     ],
+     "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html"
+    },
+    {
+     "from": "change",
+     "to": "badge",
+     "label": "ref.watch rebuilds when CartData is replaced",
+     "evidence": "test",
+     "claim": "riverpod-watch-rebuilds-on-any-state",
+     "variants": [
+      "riverpod-watch"
+     ],
+     "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/WidgetRef/watch.html"
+    },
+    {
+     "from": "change",
+     "to": "filter",
+     "label": "Riverpod select compares the count with ==",
+     "evidence": "test",
+     "claim": "riverpod-select-filters",
+     "variants": [
+      "riverpod-select"
+     ],
+     "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/ProviderListenableSelect/select.html"
+    },
+    {
+     "from": "change",
+     "to": "badge",
+     "label": "BlocBuilder rebuilds on every emit",
+     "evidence": "test",
+     "claim": "bloc-builder-rebuilds-on-any-emit",
+     "variants": [
+      "bloc-builder"
+     ],
+     "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocBuilder-class.html"
+    },
+    {
+     "from": "change",
+     "to": "filter",
+     "label": "BlocSelector compares the count with ==",
+     "evidence": "test",
+     "claim": "bloc-selector-filters",
+     "variants": [
+      "bloc-selector"
+     ],
+     "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocSelector-class.html"
+    },
+    {
+     "from": "filter",
+     "to": "badge",
+     "label": "An unchanged count does not mark the badge dirty",
+     "evidence": "observed",
+     "variants": [
+      "provider-select",
+      "riverpod-select",
+      "bloc-selector"
+     ]
+    },
+    {
+     "from": "badge",
+     "to": "count",
+     "label": "A rebuilt badge shows the current length",
+     "evidence": "observed"
+    }
+   ]
+  },
+  "tradeoffs": [
+   {
+    "id": "correctness",
+    "label": "Correctness",
+    "basis": "contracts",
+    "contracts": [
+     "visible-output",
+     "badge-matches-cart",
+     "no-framework-errors"
+    ]
+   },
+   {
+    "id": "rebuild-scope",
+    "label": "Badge builds on unrelated changes",
+    "basis": "measure",
+    "measure": "unrelated-badge-builds"
+   },
+   {
+    "id": "boilerplate",
+    "label": "Types and wiring",
+    "basis": "assessment",
+    "assessments": {
+     "provider-watch": {
+      "rank": 0,
+      "note": "ChangeNotifier and one watch call."
+     },
+     "provider-select": {
+      "rank": 0,
+      "note": "One select call."
+     },
+     "riverpod-watch": {
+      "rank": 1,
+      "note": "Notifier, NotifierProvider, ProviderScope, ConsumerWidget."
+     },
+     "riverpod-select": {
+      "rank": 1,
+      "note": "The same, plus select."
+     },
+     "bloc-builder": {
+      "rank": 1,
+      "note": "Cubit, BlocProvider and a builder widget."
+     },
+     "bloc-selector": {
+      "rank": 1,
+      "note": "Cubit, BlocProvider and a selector widget."
+     }
+    }
+   }
+  ],
+  "test": "test/architecture_comparison_test.dart",
+  "package": "labs",
+  "references": [
+   {
+    "title": "provider 6.1.5+1",
+    "url": "https://pub.dev/packages/provider/versions/6.1.5+1"
+   },
+   {
+    "title": "flutter_riverpod 3.5.0",
+    "url": "https://pub.dev/packages/flutter_riverpod/versions/3.5.0"
+   },
+   {
+    "title": "flutter_bloc 9.1.2",
+    "url": "https://pub.dev/packages/flutter_bloc/versions/9.1.2"
+   }
+  ],
+  "limitations": [
+   "Build counts come from a debug-mode widget test of one cart screen. They are not frame timings and not a ranking of the libraries.",
+   "Each selective variant also changes library relative to the Provider watch baseline. Attribution of the rebuild drop is to the subscription, because the same-library broad variants do not drop.",
+   "Riverpod select and BlocSelector compare with ==; Provider select uses DeepCollectionEquality. That difference is not exercised here because the selected value is an int."
+  ]
+ },
+ "run": {
+  "capturedAt": "2026-12-07T23:01:55.439Z",
+  "host": {
+   "os": "Linux 6.18.66+ (x64)",
+   "cpu": "Intel(R) Xeon(R) Processor",
+   "cpus": 4,
+   "memoryGiB": 16,
+   "node": "v22.23.5",
+   "loadAverage": [
+    0.27,
+    0.17,
+    0.06
+   ]
+  },
+  "reproduce": [
+   "node scripts/run.mjs --lab architecture-comparison --out evidence.json",
+   "cd labs && WHAT_IF_OUT=/tmp/what-if-traces flutter test test/architecture_comparison_test.dart"
+  ],
+  "sourceRoot": "flutter-what-if/labs",
+  "status": "executed",
+  "isolation": {
+   "strategy": "temporary-copy",
+   "originalModified": false,
+   "skippedLinks": []
+  },
+  "environment": {
+   "flutter": {
+    "version": "3.50.2",
+    "channel": "stable",
+    "revision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "dart": "3.14.2",
+    "devtools": "2.61.0"
+   },
+   "packages": {
+    "provider": "6.1.5+1",
+    "flutter_riverpod": "3.5.0",
+    "flutter_bloc": "9.1.2",
+    "bloc": "9.2.3",
+    "collection": "1.19.1"
+   }
+  },
+  "commands": [
+   {
+    "command": "flutter pub get --offline",
+    "code": 0,
+    "durationMs": 367
+   },
+   {
+    "command": "flutter test test/architecture_comparison_test.dart --reporter json",
+    "code": 0,
+    "durationMs": 11754,
+    "timedOut": false
+   }
+  ],
+  "tests": [
+   {
+    "name": "workload standard runs against provider-watch",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 9974
+   },
+   {
+    "name": "workload standard runs against provider-select",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10099
+   },
+   {
+    "name": "workload standard runs against riverpod-watch",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10225
+   },
+   {
+    "name": "workload standard runs against riverpod-select",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10307
+   },
+   {
+    "name": "workload standard runs against bloc-builder",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10390
+   },
+   {
+    "name": "workload standard runs against bloc-selector",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10467
+   },
+   {
+    "name": "[claim:provider-watch-rebuilds-on-any-notification] a Provider watch rebuilds the badge for coupon and gift-wrap changes",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10539
+   },
+   {
+    "name": "[claim:provider-select-filters-notifications] Provider select skips rebuilds when the count is unchanged",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10616
+   },
+   {
+    "name": "[claim:riverpod-watch-rebuilds-on-any-state] ref.watch rebuilds the badge whenever CartData is replaced",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10697
+   },
+   {
+    "name": "[claim:riverpod-select-filters] ref.watch(provider.select) rebuilds only when the selected count changes",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10767
+   },
+   {
+    "name": "[claim:bloc-builder-rebuilds-on-any-emit] BlocBuilder rebuilds the badge for every Cubit emit",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10834
+   },
+   {
+    "name": "[claim:bloc-selector-filters] BlocSelector rebuilds only when the selected count changes",
+    "result": "success",
+    "skipped": false,
+    "timeMs": 10899
+   }
+  ],
+  "problems": []
+ },
+ "traces": {
+  "standard": {
+   "bloc-builder": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "bloc-builder",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        },
+        {
+         "element": 13,
+         "label": "BlocProvider<CartCubit>",
+         "widgetType": "BlocProvider<CartCubit>",
+         "parent": 14,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        },
+        {
+         "element": 13,
+         "label": "BlocProvider<CartCubit>",
+         "widgetType": "BlocProvider<CartCubit>",
+         "parent": 14,
+         "instrumented": false
+        },
+        {
+         "element": 14,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 15,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "bloc-selector": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "bloc-selector",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        },
+        {
+         "element": 13,
+         "label": "BlocProvider<CartCubit>",
+         "widgetType": "BlocProvider<CartCubit>",
+         "parent": 14,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "BlocSelector<CartCubit, CartData, int>",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "BlocBuilder<CartCubit, CartData>",
+         "widgetType": "BlocBuilder<CartCubit, CartData>",
+         "parent": 10,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "BlocListener<CartCubit, CartData>",
+         "widgetType": "BlocListener<CartCubit, CartData>",
+         "parent": 3,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_InheritedProviderScope<CartCubit?>",
+         "widgetType": "_InheritedProviderScope<CartCubit?>",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "InheritedProvider<CartCubit>",
+         "widgetType": "InheritedProvider<CartCubit>",
+         "parent": 13,
+         "instrumented": false
+        },
+        {
+         "element": 13,
+         "label": "BlocProvider<CartCubit>",
+         "widgetType": "BlocProvider<CartCubit>",
+         "parent": 14,
+         "instrumented": false
+        },
+        {
+         "element": 14,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 15,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "provider-select": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "provider-select",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "LayoutId",
+         "widgetType": "LayoutId",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "provider-watch": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "provider-watch",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_InheritedProviderScope<CartModel?>",
+         "widgetType": "_InheritedProviderScope<CartModel?>",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "ChangeNotifierProvider<CartModel>",
+         "widgetType": "ChangeNotifierProvider<CartModel>",
+         "parent": 9,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 10,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "LayoutId",
+         "widgetType": "LayoutId",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "riverpod-select": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "riverpod-select",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   },
+   "riverpod-watch": {
+    "schema": "what-if/trace@1",
+    "experiment": "architecture-comparison",
+    "variant": "riverpod-watch",
+    "workload": "standard",
+    "capture": {
+     "mechanism": "flutter_test widget test with explicit what_if_probe build, lifecycle and effect hooks",
+     "clock": "flutter_test fake clock, microseconds since workload start",
+     "dart": "3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on \"linux_x64\"",
+     "os": "linux Linux 6.18.66+ #1 SMP PREEMPT_DYNAMIC Fri Dec  4 18:28:54 UTC 2026",
+     "mode": "flutter test (debug, JIT, assertions enabled)",
+     "scope": "Only instrumented widgets and states are recorded. Framework-internal elements are not counted."
+    },
+    "steps": [
+     {
+      "index": 0,
+      "id": "mount",
+      "label": "Mount the screen",
+      "events": [
+       {
+        "seq": 0,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 1,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 2
+       },
+       {
+        "seq": 1,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 2,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 3,
+        "sameConfiguration": false,
+        "cause": "initial",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 0",
+        "No coupon",
+        "Gift wrap: off",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 0,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 1,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 3,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 4,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 4,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 5,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 5,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 1",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 1,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 2,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 6,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 6,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 7,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 8,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 7,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "No coupon",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "id": "apply-coupon",
+      "label": "Apply a coupon",
+      "events": [
+       {
+        "seq": 9,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 8,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 10,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 11,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 9,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 4,
+      "id": "add-item",
+      "label": "Add an item",
+      "events": [
+       {
+        "seq": 12,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 10,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 13,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 14,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 11,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: off",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "id": "gift-wrap",
+      "label": "Turn gift wrap on",
+      "events": [
+       {
+        "seq": 15,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 12,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 16,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 17,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 13,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 3",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "· Item 3",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 3,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 12,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 6,
+      "id": "remove-item",
+      "label": "Remove the last item",
+      "events": [
+       {
+        "seq": 18,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartChrome",
+        "element": 1,
+        "widget": 14,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 2
+       },
+       {
+        "seq": 19,
+        "type": "build",
+        "tUs": 0,
+        "label": "CartBadge",
+        "element": 3,
+        "widget": 2,
+        "sameConfiguration": true,
+        "cause": "scheduled",
+        "parent": 4,
+        "state": 1
+       },
+       {
+        "seq": 20,
+        "type": "build",
+        "tUs": 0,
+        "label": "BadgeIcon",
+        "element": 5,
+        "widget": 15,
+        "sameConfiguration": false,
+        "cause": "parent",
+        "parent": 6
+       }
+      ],
+      "observations": {
+       "effects": [],
+       "visible": [
+        "Cart: 2",
+        "Coupon: SPRING",
+        "Gift wrap: on",
+        "· Item 1",
+        "· Item 2",
+        "Add item",
+        "Remove item",
+        "Apply coupon",
+        "Gift wrap"
+       ],
+       "badgeCount": 2,
+       "badgeMatchesCart": true,
+       "errors": [],
+       "tree": [
+        {
+         "element": 1,
+         "label": "CartChrome",
+         "widgetType": "CartChrome",
+         "parent": 2,
+         "instrumented": true
+        },
+        {
+         "element": 2,
+         "label": "Screen",
+         "widgetType": "Screen",
+         "parent": 7,
+         "state": 2,
+         "instrumented": false
+        },
+        {
+         "element": 3,
+         "label": "CartBadge",
+         "widgetType": "CartBadge",
+         "parent": 4,
+         "state": 1,
+         "instrumented": true
+        },
+        {
+         "element": 4,
+         "label": "Column",
+         "widgetType": "Column",
+         "parent": 1,
+         "instrumented": false
+        },
+        {
+         "element": 5,
+         "label": "BadgeIcon",
+         "widgetType": "BadgeIcon",
+         "parent": 6,
+         "instrumented": true
+        },
+        {
+         "element": 6,
+         "label": "Row",
+         "widgetType": "Row",
+         "parent": 3,
+         "instrumented": false
+        },
+        {
+         "element": 7,
+         "label": "_UncontrolledProviderScope",
+         "widgetType": "_UncontrolledProviderScope",
+         "parent": 8,
+         "instrumented": false
+        },
+        {
+         "element": 8,
+         "label": "UncontrolledProviderScope",
+         "widgetType": "UncontrolledProviderScope",
+         "parent": 9,
+         "state": 3,
+         "instrumented": false
+        },
+        {
+         "element": 9,
+         "label": "ProviderScope",
+         "widgetType": "ProviderScope",
+         "parent": 10,
+         "state": 4,
+         "instrumented": false
+        },
+        {
+         "element": 10,
+         "label": "KeyedSubtree",
+         "widgetType": "KeyedSubtree",
+         "parent": 11,
+         "instrumented": false
+        },
+        {
+         "element": 11,
+         "label": "_BodyBuilder",
+         "widgetType": "_BodyBuilder",
+         "parent": 12,
+         "instrumented": false
+        },
+        {
+         "element": 12,
+         "label": "MediaQuery",
+         "widgetType": "MediaQuery",
+         "parent": 13,
+         "instrumented": false
+        }
+       ]
+      }
+     },
+     {
+      "index": 7,
+      "id": "unmount",
+      "label": "Remove the screen",
+      "events": [],
+      "observations": {
+       "effects": [],
+       "errors": [],
+       "tree": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "artifacts": {},
+ "sources": [
+  {
+   "path": "lib/architecture_comparison/provider_watch.dart",
+   "sha256": "308851dfc8162213bb9484d2eb3aad2a9521e323350883b7c51b2ef80535df1b",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\nclass CartModel extends ChangeNotifier {\n  CartData cart = const CartData();\n\n  void add() {\n    cart = cart.add('Item ${cart.items.length + 1}');\n    notifyListeners();\n  }\n\n  void removeLast() {\n    cart = cart.removeLast();\n    notifyListeners();\n  }\n\n  void applyCoupon() {\n    cart = cart.withCoupon('SPRING');\n    notifyListeners();\n  }\n\n  void toggleGiftWrap() {\n    cart = cart.toggleWrap();\n    notifyListeners();\n  }\n}\n\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final cart = context.watch<CartModel>().cart;\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: ${cart.items.length}')]);\n  }\n}\n\nclass Screen extends StatelessWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final model = context.watch<CartModel>();\n    return CartChrome(\n      badge: const CartBadge(),\n      cart: model.cart,\n      onAdd: model.add,\n      onRemove: model.removeLast,\n      onCoupon: model.applyCoupon,\n      onGift: model.toggleGiftWrap,\n    );\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => CartModel(),\n      child: const Screen(),\n    );\n"
+  },
+  {
+   "path": "lib/architecture_comparison/provider_select.dart",
+   "sha256": "0aeca16738eb3930158884aaa1343034520fed808c931721e3a20550e5099568",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'provider_watch.dart' as watch;\nimport 'shared.dart';\n\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final count =\n        context.select<watch.CartModel, int>((model) => model.cart.items.length);\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: $count')]);\n  }\n}\n\nclass Screen extends StatelessWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final model = context.watch<watch.CartModel>();\n    return CartChrome(\n      badge: const CartBadge(),\n      cart: model.cart,\n      onAdd: model.add,\n      onRemove: model.removeLast,\n      onCoupon: model.applyCoupon,\n      onGift: model.toggleGiftWrap,\n    );\n  }\n}\n\nWidget app() => ChangeNotifierProvider(\n      create: (_) => watch.CartModel(),\n      child: const Screen(),\n    );\n"
+  },
+  {
+   "path": "lib/architecture_comparison/riverpod_watch.dart",
+   "sha256": "0bfd19c020a4814195c4b9093bcf3f0e58c492935aa430abc8368b45f4d995bb",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\nclass Cart extends Notifier<CartData> {\n  @override\n  CartData build() => const CartData();\n\n  void add() => state = state.add('Item ${state.items.length + 1}');\n  void removeLast() => state = state.removeLast();\n  void applyCoupon() => state = state.withCoupon('SPRING');\n  void toggleGiftWrap() => state = state.toggleWrap();\n}\n\nfinal cartProvider = NotifierProvider<Cart, CartData>(Cart.new);\n\nclass CartBadge extends ConsumerWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context, WidgetRef ref) {\n    final cart = ref.watch(cartProvider);\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: ${cart.items.length}')]);\n  }\n}\n\nclass Screen extends ConsumerWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context, WidgetRef ref) {\n    final cart = ref.watch(cartProvider);\n    final notifier = ref.read(cartProvider.notifier);\n    return CartChrome(\n      badge: const CartBadge(),\n      cart: cart,\n      onAdd: notifier.add,\n      onRemove: notifier.removeLast,\n      onCoupon: notifier.applyCoupon,\n      onGift: notifier.toggleGiftWrap,\n    );\n  }\n}\n\nWidget app() => const ProviderScope(child: Screen());\n"
+  },
+  {
+   "path": "lib/architecture_comparison/riverpod_select.dart",
+   "sha256": "ce6e771c6c78465035e2e08ce37aa81db394ec4ae6142791f10bdcee19c4c9b2",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'riverpod_watch.dart' as watch;\nimport 'shared.dart';\n\nclass CartBadge extends ConsumerWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context, WidgetRef ref) {\n    final count = ref.watch(watch.cartProvider.select((cart) => cart.items.length));\n    WhatIf.build(context, 'CartBadge');\n    return Row(children: [BadgeIcon(), Text('Cart: $count')]);\n  }\n}\n\nclass Screen extends ConsumerWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context, WidgetRef ref) {\n    final cart = ref.watch(watch.cartProvider);\n    final notifier = ref.read(watch.cartProvider.notifier);\n    return CartChrome(\n      badge: const CartBadge(),\n      cart: cart,\n      onAdd: notifier.add,\n      onRemove: notifier.removeLast,\n      onCoupon: notifier.applyCoupon,\n      onGift: notifier.toggleGiftWrap,\n    );\n  }\n}\n\nWidget app() => const ProviderScope(child: Screen());\n"
+  },
+  {
+   "path": "lib/architecture_comparison/bloc_builder.dart",
+   "sha256": "873343f9f1c3afd446cd9143a8fb7d0ebac3b605a8a82eff35b092aff5921aec",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:flutter_bloc/flutter_bloc.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'shared.dart';\n\nclass CartCubit extends Cubit<CartData> {\n  CartCubit() : super(const CartData());\n\n  void add() => emit(state.add('Item ${state.items.length + 1}'));\n  void removeLast() => emit(state.removeLast());\n  void applyCoupon() => emit(state.withCoupon('SPRING'));\n  void toggleGiftWrap() => emit(state.toggleWrap());\n}\n\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return BlocBuilder<CartCubit, CartData>(\n      builder: (context, cart) {\n        WhatIf.build(context, 'CartBadge');\n        return Row(children: [BadgeIcon(), Text('Cart: ${cart.items.length}')]);\n      },\n    );\n  }\n}\n\nclass Screen extends StatelessWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final cubit = context.read<CartCubit>();\n    return BlocBuilder<CartCubit, CartData>(\n      builder: (context, cart) => CartChrome(\n        badge: const CartBadge(),\n        cart: cart,\n        onAdd: cubit.add,\n        onRemove: cubit.removeLast,\n        onCoupon: cubit.applyCoupon,\n        onGift: cubit.toggleGiftWrap,\n      ),\n    );\n  }\n}\n\nWidget app() => BlocProvider(\n      create: (_) => CartCubit(),\n      child: const Screen(),\n    );\n"
+  },
+  {
+   "path": "lib/architecture_comparison/bloc_selector.dart",
+   "sha256": "a468f2f316b91954245738f00187c954642e83b6e3ee8da9039c9c00d94ed6a3",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:flutter_bloc/flutter_bloc.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nimport 'bloc_builder.dart' as builder;\nimport 'shared.dart';\n\nclass CartBadge extends StatelessWidget {\n  const CartBadge({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return BlocSelector<builder.CartCubit, CartData, int>(\n      selector: (cart) => cart.items.length,\n      builder: (context, count) {\n        WhatIf.build(context, 'CartBadge');\n        return Row(children: [BadgeIcon(), Text('Cart: $count')]);\n      },\n    );\n  }\n}\n\nclass Screen extends StatelessWidget {\n  const Screen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final cubit = context.read<builder.CartCubit>();\n    return BlocBuilder<builder.CartCubit, CartData>(\n      builder: (context, cart) => CartChrome(\n        badge: const CartBadge(),\n        cart: cart,\n        onAdd: cubit.add,\n        onRemove: cubit.removeLast,\n        onCoupon: cubit.applyCoupon,\n        onGift: cubit.toggleGiftWrap,\n      ),\n    );\n  }\n}\n\nWidget app() => BlocProvider(\n      create: (_) => builder.CartCubit(),\n      child: const Screen(),\n    );\n"
+  },
+  {
+   "path": "lib/architecture_comparison/shared.dart",
+   "sha256": "8fb0fccb1f55e4fc060fdc61587205dd8671ace240a5c5c062f8f4e035b96d40",
+   "content": "import 'package:flutter/material.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\n/// Immutable cart used by every library variant. Replacing the value, never\n/// mutating [items], so a stale `select` cannot hide behind in-place updates.\nclass CartData {\n  const CartData({\n    this.items = const <String>[],\n    this.coupon,\n    this.giftWrap = false,\n  });\n\n  final List<String> items;\n  final String? coupon;\n  final bool giftWrap;\n\n  CartData add(String item) => CartData(\n        items: [...items, item],\n        coupon: coupon,\n        giftWrap: giftWrap,\n      );\n\n  CartData removeLast() => items.isEmpty\n      ? this\n      : CartData(\n          items: items.sublist(0, items.length - 1),\n          coupon: coupon,\n          giftWrap: giftWrap,\n        );\n\n  CartData withCoupon(String code) =>\n      CartData(items: items, coupon: code, giftWrap: giftWrap);\n\n  CartData toggleWrap() =>\n      CartData(items: items, coupon: coupon, giftWrap: !giftWrap);\n}\n\nclass BadgeIcon extends StatelessWidget {\n  // ignore: prefer_const_constructors_in_immutables\n  BadgeIcon({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'BadgeIcon');\n    return const Icon(Icons.shopping_bag_outlined, size: 16);\n  }\n}\n\nclass CartChrome extends StatelessWidget {\n  const CartChrome({\n    required this.badge,\n    required this.cart,\n    required this.onAdd,\n    required this.onRemove,\n    required this.onCoupon,\n    required this.onGift,\n    super.key,\n  });\n\n  final Widget badge;\n  final CartData cart;\n  final VoidCallback onAdd;\n  final VoidCallback onRemove;\n  final VoidCallback onCoupon;\n  final VoidCallback onGift;\n\n  @override\n  Widget build(BuildContext context) {\n    WhatIf.build(context, 'CartChrome');\n    return Column(\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        badge,\n        Text(cart.coupon == null ? 'No coupon' : 'Coupon: ${cart.coupon}'),\n        Text(cart.giftWrap ? 'Gift wrap: on' : 'Gift wrap: off'),\n        for (final item in cart.items) Text('· $item'),\n        Wrap(\n          children: [\n            TextButton(\n              key: const ValueKey('add-item'),\n              onPressed: onAdd,\n              child: const Text('Add item'),\n            ),\n            TextButton(\n              key: const ValueKey('remove-item'),\n              onPressed: onRemove,\n              child: const Text('Remove item'),\n            ),\n            TextButton(\n              key: const ValueKey('apply-coupon'),\n              onPressed: onCoupon,\n              child: const Text('Apply coupon'),\n            ),\n            TextButton(\n              key: const ValueKey('gift-wrap'),\n              onPressed: onGift,\n              child: const Text('Gift wrap'),\n            ),\n          ],\n        ),\n      ],\n    );\n  }\n}\n\nWidget host(Widget screen) => MaterialApp(home: Scaffold(body: screen));\n"
+  },
+  {
+   "path": "lib/architecture_comparison/variants.dart",
+   "sha256": "96570b4da473b2da9b588807985f94ea3861fc22978386767062617dccfedac4",
+   "content": "import 'package:flutter/material.dart';\n\nimport 'bloc_builder.dart' as bloc_builder;\nimport 'bloc_selector.dart' as bloc_selector;\nimport 'provider_select.dart' as provider_select;\nimport 'provider_watch.dart' as provider_watch;\nimport 'riverpod_select.dart' as riverpod_select;\nimport 'riverpod_watch.dart' as riverpod_watch;\nimport 'shared.dart';\n\nconst String experimentId = 'architecture-comparison';\n\nfinal Map<String, Widget Function()> variants = {\n  'provider-watch': provider_watch.app,\n  'provider-select': provider_select.app,\n  'riverpod-watch': riverpod_watch.app,\n  'riverpod-select': riverpod_select.app,\n  'bloc-builder': bloc_builder.app,\n  'bloc-selector': bloc_selector.app,\n};\n\nWidget wrap(Widget screen) => host(screen);\n"
+  },
+  {
+   "path": "test/architecture_comparison_test.dart",
+   "sha256": "a7da53b2a9012033ad84a0f513a0951286fa0dc86654d3adaab49e21b2a601af",
+   "content": "import 'package:flutter/widgets.dart';\nimport 'package:flutter_test/flutter_test.dart';\nimport 'package:what_if_labs/architecture_comparison/variants.dart';\nimport 'package:what_if_probe/what_if_probe.dart';\n\nclass CartOracle {\n  int items = 0;\n}\n\nFuture<void> tap(WidgetTester tester, String key) async {\n  await tester.tap(find.byKey(ValueKey<String>(key)));\n  await tester.pump();\n}\n\nList<Interaction> standardWorkload(CartOracle oracle) {\n  Interaction add() => Interaction('add-item', 'Add an item', (t) async {\n        oracle.items++;\n        await tap(t, 'add-item');\n      });\n  return [\n    add(),\n    add(),\n    Interaction('apply-coupon', 'Apply a coupon', (t) => tap(t, 'apply-coupon')),\n    add(),\n    Interaction('gift-wrap', 'Turn gift wrap on', (t) => tap(t, 'gift-wrap')),\n    Interaction('remove-item', 'Remove the last item', (t) async {\n      oracle.items--;\n      await tap(t, 'remove-item');\n    }),\n  ];\n}\n\nMap<String, Object?> observe(CartOracle oracle) {\n  final visible = visibleText();\n  final badge = visible\n      .map(RegExp(r'^Cart: (\\d+)$').firstMatch)\n      .whereType<RegExpMatch>()\n      .map((m) => int.parse(m.group(1)!))\n      .firstOrNull;\n  return {\n    'visible': visible,\n    'badgeCount': badge,\n    'badgeMatchesCart': badge == oracle.items,\n  };\n}\n\nFuture<Map<String, Object?>> run(WidgetTester tester, String variant) async {\n  final oracle = CartOracle();\n  final trace = await runWorkload(\n    tester,\n    experiment: experimentId,\n    variant: variant,\n    workload: 'standard',\n    app: wrap(variants[variant]!()),\n    interactions: standardWorkload(oracle),\n    observe: (_) => observe(oracle),\n  );\n  writeTrace(trace);\n  return trace;\n}\n\nList<Map<String, Object?>> steps(Map<String, Object?> trace) =>\n    (trace['steps']! as List<Object?>).cast<Map<String, Object?>>();\n\nList<String> badgeBuilds(Map<String, Object?> step) => [\n      for (final e in (step['events']! as List<Object?>).cast<Map<String, Object?>>())\n        if (e['type'] == 'build' &&\n            const {'CartBadge', 'BadgeIcon'}.contains(e['label']))\n          '${e['label']}:${e['cause']}',\n    ];\n\nvoid main() {\n  for (final variant in variants.keys) {\n    testWidgets('workload standard runs against $variant', (tester) async {\n      final trace = await run(tester, variant);\n      expect(steps(trace), hasLength(8));\n    });\n  }\n\n  testWidgets(\n      '[claim:provider-watch-rebuilds-on-any-notification] a Provider watch '\n      'rebuilds the badge for coupon and gift-wrap changes', (tester) async {\n    final trace = await run(tester, 'provider-watch');\n    expect(badgeBuilds(steps(trace)[3]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n    expect(badgeBuilds(steps(trace)[5]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets(\n      '[claim:provider-select-filters-notifications] Provider select skips '\n      'rebuilds when the count is unchanged', (tester) async {\n    final trace = await run(tester, 'provider-select');\n    expect(badgeBuilds(steps(trace)[3]), isEmpty);\n    expect(badgeBuilds(steps(trace)[5]), isEmpty);\n    expect(badgeBuilds(steps(trace)[1]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets(\n      '[claim:riverpod-watch-rebuilds-on-any-state] ref.watch rebuilds the '\n      'badge whenever CartData is replaced', (tester) async {\n    final trace = await run(tester, 'riverpod-watch');\n    expect(badgeBuilds(steps(trace)[3]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n    expect(badgeBuilds(steps(trace)[5]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets(\n      '[claim:riverpod-select-filters] ref.watch(provider.select) rebuilds '\n      'only when the selected count changes', (tester) async {\n    final trace = await run(tester, 'riverpod-select');\n    expect(badgeBuilds(steps(trace)[3]), isEmpty);\n    expect(badgeBuilds(steps(trace)[5]), isEmpty);\n    expect(badgeBuilds(steps(trace)[1]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets(\n      '[claim:bloc-builder-rebuilds-on-any-emit] BlocBuilder rebuilds the '\n      'badge for every Cubit emit', (tester) async {\n    final trace = await run(tester, 'bloc-builder');\n    expect(badgeBuilds(steps(trace)[3]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n    expect(badgeBuilds(steps(trace)[5]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n\n  testWidgets(\n      '[claim:bloc-selector-filters] BlocSelector rebuilds only when the '\n      'selected count changes', (tester) async {\n    final trace = await run(tester, 'bloc-selector');\n    expect(badgeBuilds(steps(trace)[3]), isEmpty);\n    expect(badgeBuilds(steps(trace)[5]), isEmpty);\n    expect(badgeBuilds(steps(trace)[1]), ['CartBadge:scheduled', 'BadgeIcon:parent']);\n  });\n}\n"
+  }
+ ],
+ "analysis": {
+  "primaryWorkload": "standard",
+  "workloads": {
+   "standard": {
+    "contracts": [
+     {
+      "id": "visible-output",
+      "results": {
+       "provider-watch": {
+        "status": "not-applicable",
+        "detail": "The baseline is the reference for differential contracts."
+       },
+       "provider-select": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "riverpod-watch": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "riverpod-select": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "bloc-builder": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       },
+       "bloc-selector": {
+        "status": "passed",
+        "detail": "Matched the baseline at 7 of 7 compared steps.",
+        "compared": 7
+       }
+      }
+     },
+     {
+      "id": "badge-matches-cart",
+      "results": {
+       "provider-watch": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "provider-select": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "riverpod-watch": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "riverpod-select": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "bloc-builder": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       },
+       "bloc-selector": {
+        "status": "passed",
+        "detail": "Held at all 7 steps where it applied.",
+        "compared": 7
+       }
+      }
+     },
+     {
+      "id": "no-framework-errors",
+      "results": {
+       "provider-watch": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "provider-select": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "riverpod-watch": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "riverpod-select": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "bloc-builder": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       },
+       "bloc-selector": {
+        "status": "passed",
+        "detail": "No framework errors in 8 steps."
+       }
+      }
+     }
+    ],
+    "measures": {
+     "unrelated-badge-builds": {
+      "bloc-builder": {
+       "value": 4,
+       "perStep": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        0,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 2,
+        "BadgeIcon": 2
+       },
+       "byCause": {
+        "scheduled": 2,
+        "parent": 2
+       }
+      },
+      "bloc-selector": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "provider-select": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "provider-watch": {
+       "value": 4,
+       "perStep": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        0,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 2,
+        "BadgeIcon": 2
+       },
+       "byCause": {
+        "scheduled": 2,
+        "parent": 2
+       }
+      },
+      "riverpod-select": {
+       "value": 0,
+       "perStep": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "byLabel": {},
+       "byCause": {}
+      },
+      "riverpod-watch": {
+       "value": 4,
+       "perStep": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        0,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 2,
+        "BadgeIcon": 2
+       },
+       "byCause": {
+        "scheduled": 2,
+        "parent": 2
+       }
+      }
+     },
+     "badge-builds": {
+      "bloc-builder": {
+       "value": 14,
+       "perStep": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 7,
+        "BadgeIcon": 7
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 6,
+        "parent": 6
+       }
+      },
+      "bloc-selector": {
+       "value": 10,
+       "perStep": [
+        2,
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 5,
+        "BadgeIcon": 5
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 4,
+        "parent": 4
+       }
+      },
+      "provider-select": {
+       "value": 10,
+       "perStep": [
+        2,
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 5,
+        "BadgeIcon": 5
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 4,
+        "parent": 4
+       }
+      },
+      "provider-watch": {
+       "value": 14,
+       "perStep": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 7,
+        "BadgeIcon": 7
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 6,
+        "parent": 6
+       }
+      },
+      "riverpod-select": {
+       "value": 10,
+       "perStep": [
+        2,
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 5,
+        "BadgeIcon": 5
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 4,
+        "parent": 4
+       }
+      },
+      "riverpod-watch": {
+       "value": 14,
+       "perStep": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        0
+       ],
+       "byLabel": {
+        "CartBadge": 7,
+        "BadgeIcon": 7
+       },
+       "byCause": {
+        "initial": 2,
+        "scheduled": 6,
+        "parent": 6
+       }
+      }
+     }
+    },
+    "divergence": {
+     "provider-select": {
+      "observable": null,
+      "internal": {
+       "step": 3,
+       "stepId": "apply-coupon",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     },
+     "riverpod-watch": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     },
+     "riverpod-select": {
+      "observable": null,
+      "internal": {
+       "step": 3,
+       "stepId": "apply-coupon",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     },
+     "bloc-builder": {
+      "observable": null,
+      "internal": null,
+      "alignment": "complete"
+     },
+     "bloc-selector": {
+      "observable": null,
+      "internal": {
+       "step": 3,
+       "stepId": "apply-coupon",
+       "removed": [
+        "CartBadge · scheduled",
+        "BadgeIcon · parent"
+       ],
+       "added": []
+      },
+      "alignment": "complete"
+     }
+    },
+    "executed": [
+     "bloc-builder",
+     "bloc-selector",
+     "provider-select",
+     "provider-watch",
+     "riverpod-select",
+     "riverpod-watch"
+    ]
+   }
+  },
+  "combined": [
+   {
+    "id": "visible-output",
+    "results": {
+     "provider-watch": {
+      "status": "not-applicable",
+      "detail": "The baseline is the reference for differential contracts.",
+      "workload": "standard"
+     },
+     "provider-select": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "riverpod-watch": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "riverpod-select": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "bloc-builder": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "bloc-selector": {
+      "status": "passed",
+      "detail": "Matched the baseline at 7 of 7 compared steps.",
+      "compared": 7,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "badge-matches-cart",
+    "results": {
+     "provider-watch": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "provider-select": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "riverpod-watch": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "riverpod-select": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "bloc-builder": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     },
+     "bloc-selector": {
+      "status": "passed",
+      "detail": "Held at all 7 steps where it applied.",
+      "compared": 7,
+      "workload": "standard"
+     }
+    }
+   },
+   {
+    "id": "no-framework-errors",
+    "results": {
+     "provider-watch": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "provider-select": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "riverpod-watch": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "riverpod-select": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "bloc-builder": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     },
+     "bloc-selector": {
+      "status": "passed",
+      "detail": "No framework errors in 8 steps.",
+      "workload": "standard"
+     }
+    }
+   }
+  ],
+  "claims": {
+   "provider-watch-rebuilds-on-any-notification": {
+    "status": "passed",
+    "test": "[claim:provider-watch-rebuilds-on-any-notification] a Provider watch rebuilds the badge for coupon and gift-wrap changes"
+   },
+   "provider-select-filters-notifications": {
+    "status": "passed",
+    "test": "[claim:provider-select-filters-notifications] Provider select skips rebuilds when the count is unchanged"
+   },
+   "riverpod-watch-rebuilds-on-any-state": {
+    "status": "passed",
+    "test": "[claim:riverpod-watch-rebuilds-on-any-state] ref.watch rebuilds the badge whenever CartData is replaced"
+   },
+   "riverpod-select-filters": {
+    "status": "passed",
+    "test": "[claim:riverpod-select-filters] ref.watch(provider.select) rebuilds only when the selected count changes"
+   },
+   "bloc-builder-rebuilds-on-any-emit": {
+    "status": "passed",
+    "test": "[claim:bloc-builder-rebuilds-on-any-emit] BlocBuilder rebuilds the badge for every Cubit emit"
+   },
+   "bloc-selector-filters": {
+    "status": "passed",
+    "test": "[claim:bloc-selector-filters] BlocSelector rebuilds only when the selected count changes"
+   }
+  },
+  "graph": [
+   {
+    "from": "change",
+    "to": "badge",
+    "label": "Provider watch rebuilds on every notification",
+    "evidence": "test",
+    "claim": "provider-watch-rebuilds-on-any-notification",
+    "variants": [
+     "provider-watch"
+    ],
+    "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:provider-watch-rebuilds-on-any-notification] a Provider watch rebuilds the badge for coupon and gift-wrap changes"
+   },
+   {
+    "from": "change",
+    "to": "filter",
+    "label": "Provider select re-runs the selector",
+    "evidence": "test",
+    "claim": "provider-select-filters-notifications",
+    "variants": [
+     "provider-select"
+    ],
+    "source": "https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:provider-select-filters-notifications] Provider select skips rebuilds when the count is unchanged"
+   },
+   {
+    "from": "change",
+    "to": "badge",
+    "label": "ref.watch rebuilds when CartData is replaced",
+    "evidence": "test",
+    "claim": "riverpod-watch-rebuilds-on-any-state",
+    "variants": [
+     "riverpod-watch"
+    ],
+    "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/WidgetRef/watch.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:riverpod-watch-rebuilds-on-any-state] ref.watch rebuilds the badge whenever CartData is replaced"
+   },
+   {
+    "from": "change",
+    "to": "filter",
+    "label": "Riverpod select compares the count with ==",
+    "evidence": "test",
+    "claim": "riverpod-select-filters",
+    "variants": [
+     "riverpod-select"
+    ],
+    "source": "https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/ProviderListenableSelect/select.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:riverpod-select-filters] ref.watch(provider.select) rebuilds only when the selected count changes"
+   },
+   {
+    "from": "change",
+    "to": "badge",
+    "label": "BlocBuilder rebuilds on every emit",
+    "evidence": "test",
+    "claim": "bloc-builder-rebuilds-on-any-emit",
+    "variants": [
+     "bloc-builder"
+    ],
+    "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocBuilder-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:bloc-builder-rebuilds-on-any-emit] BlocBuilder rebuilds the badge for every Cubit emit"
+   },
+   {
+    "from": "change",
+    "to": "filter",
+    "label": "BlocSelector compares the count with ==",
+    "evidence": "test",
+    "claim": "bloc-selector-filters",
+    "variants": [
+     "bloc-selector"
+    ],
+    "source": "https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocSelector-class.html",
+    "support": "supported",
+    "note": "Supported by an executable test that passed in this run: [claim:bloc-selector-filters] BlocSelector rebuilds only when the selected count changes"
+   },
+   {
+    "from": "filter",
+    "to": "badge",
+    "label": "An unchanged count does not mark the badge dirty",
+    "evidence": "observed",
+    "variants": [
+     "provider-select",
+     "riverpod-select",
+     "bloc-selector"
+    ],
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   },
+   {
+    "from": "badge",
+    "to": "count",
+    "label": "A rebuilt badge shows the current length",
+    "evidence": "observed",
+    "support": "supported",
+    "note": "Directly observed in the recorded traces of this run."
+   }
+  ],
+  "outcomes": {
+   "provider-watch": {
+    "class": "reference",
+    "reasons": [
+     "Every other variant is compared with this implementation."
+    ]
+   },
+   "provider-select": {
+    "class": "verified-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 0."
+    ]
+   },
+   "riverpod-watch": {
+    "class": "no-meaningful-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes is unchanged (4)."
+    ]
+   },
+   "riverpod-select": {
+    "class": "verified-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 0."
+    ]
+   },
+   "bloc-builder": {
+    "class": "no-meaningful-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes is unchanged (4)."
+    ]
+   },
+   "bloc-selector": {
+    "class": "verified-improvement",
+    "reasons": [
+     "Every essential contract passed for the tested workload. A finite workload cannot prove equivalence for all inputs.",
+     "Badge builds on unrelated changes fell from 4 to 0."
+    ]
+   }
+  },
+  "conclusion": {
+   "class": "alternatives-viable",
+   "viable": [
+    "provider-select",
+    "riverpod-select",
+    "bloc-selector"
+   ],
+   "text": "Provider select, Riverpod select and BlocSelector preserved the essential contracts and improved the primary measure in the tested scope. No trade-offs were recorded, but the result holds only for the tested workloads; review the evidence before adopting one."
+  }
+ }
+}

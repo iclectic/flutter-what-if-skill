@@ -1,0 +1,17 @@
+{
+  "devToolsSnapshot": true,
+  "devToolsVersion": "2.61.0-fixture",
+  "connectedApp": {
+    "flutterVersion": "3.50.2",
+    "operatingSystem": "android",
+    "isProfileBuild": true
+  },
+  "performance": {
+    "displayRefreshRate": 60,
+    "flutterFrames": [
+      { "number": 1, "startTime": 1000, "build": 2100, "raster": 1800, "elapsed": 4000, "vsyncOverhead": 100 },
+      { "number": 2, "startTime": 18000, "build": 8000, "raster": 2200, "elapsed": 11000, "vsyncOverhead": 80 },
+      { "number": 3, "startTime": 35000, "build": 1900, "raster": 1700, "elapsed": 3800, "vsyncOverhead": 90 }
+    ]
+  }
+}

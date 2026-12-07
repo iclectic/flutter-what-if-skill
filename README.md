@@ -22,7 +22,7 @@ Sometimes the answer is that the original code was better. The engine is built t
 
 ## The laboratories
 
-Six built-in labs ship with recorded evidence from real `flutter test` runs (Flutter 3.50.2, Dart 3.14.2, provider 6.1.5+1). They are worked examples and reference points for your own experiments.
+Eight built-in labs ship with recorded evidence from real `flutter test` runs (Flutter 3.50.2, Dart 3.14.2, provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2, bloc 9.2.3). They are worked examples and reference points for your own experiments.
 
 | Lab | Question | What the evidence showed |
 | --- | --- | --- |
@@ -32,10 +32,16 @@ Six built-in labs ship with recorded evidence from real `flutter test` runs (Flu
 | Async race | Is a `mounted` check enough for search-as-you-type? | It stops the crash but not stale results. A counterexample search finds and minimises a four-step failure; a latest-request token passes. |
 | Optimisation break-even | Does a `Map` index beat a linear scan? | At the operating point the index was about 12 times slower, so the original is preferable. It only wins at high lookup rates. |
 | Refactoring counterexample | Is replacing `firstWhere` with a `Map` index equivalent? | Not when ids repeat: the map keeps the last duplicate. A first-wins index matches but declares no benefit, so the result is inconclusive. |
+| Architecture comparison | Would switching this cart badge from Provider to Riverpod or Bloc reduce rebuilds? | Switching library while still watching the whole cart left unrelated badge builds at 4. Selecting the item count dropped them to 0 in Provider, Riverpod and Bloc. |
+| Rebuild and rendering | Would extracting widgets, `const`, `RepaintBoundary` or `ListView.builder` stop this list rebuilding? | `const` dropped row builds on toggle from 32 to 0. Extraction without `const` rose to 64. `RepaintBoundary` stayed at 32. `ListView.builder` built 16 of 32. None of these is a frame time. |
 
 ![Counterexample search for the async race, with the minimised sequence and the generated regression test](docs/media/counterexample-desktop-dark.png)
 
 ![The break-even explorer on a tablet, showing measured ratios with 95% intervals](docs/media/break-even-tablet.png)
+
+![Architecture comparison: the same cart badge in Provider, Riverpod and Bloc](docs/media/architecture-desktop.png)
+
+![Rebuild and rendering replay in dark mode, with the recorded element tree](docs/media/rendering-replay-dark.png)
 
 Open them all without installing anything except Node.js 22 or later:
 
@@ -43,7 +49,7 @@ Open them all without installing anything except Node.js 22 or later:
 node flutter-what-if/scripts/report.mjs --recorded --out dist/labs.html
 ```
 
-The report is a single HTML file that works offline, in light and dark themes, at Beginner, Developer and Internals depth. It has no network access and no third-party scripts.
+The report is a single HTML file that works offline, in light and dark themes, at Beginner, Developer and Internals depth. Replay includes the recorded element tree. Press `P` for presentation mode. It has no network access and no third-party scripts.
 
 ## Install the skill
 
@@ -105,6 +111,8 @@ Ask in your own words, or start from one of these:
 - "What would happen if I moved `selectedTab` out of `HomeScreen` and into `TabBarSection`? Experiment before changing anything."
 - "Is it safe to replace this `firstWhere` with a map lookup? Look for a counterexample."
 - "My cart badge uses `context.watch<CartModel>()`. Compare it with `select` and `Consumer`."
+- "Would switching this badge from Provider to Riverpod reduce rebuilds?"
+- "If I mark these list rows const, or wrap them in RepaintBoundary, will they stop rebuilding?"
 - "Is a `mounted` check enough in `lib/search/search_screen.dart`?"
 - "At what list size does indexing these products start to pay off?"
 - "Explain keys with the built-in lab, at beginner depth."
@@ -123,8 +131,8 @@ node scripts/report.mjs --evidence /tmp/keys.json --out /tmp/keys.html
 
 ## How results are checked
 
-- 64 Dart tests run the probe, the labs (including 20 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
-- 58 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
+- 87 Dart tests run the probe, the labs (including 31 `[claim:…]` tests for the framework behaviour the explanations rely on) and the static analyser.
+- 65 Node tests cover contract evaluation, outcome classification, statistics, diffs, scripts, DevTools import, packaging and report security. A fixture project with hostile source, dependencies and a test that would leave a marker if it ran confirms that inspection never executes code. Malicious payloads in every evidence field confirm that reports render them as text.
 - Browser tests open each report in Chromium. They check for script errors and network requests, inert hostile content, keyboard navigation, themes and reduced motion, and the absence of horizontal overflow at desktop, tablet and mobile widths.
 - `npm run validate` re-checks every recorded record: source hashes, run status, and outcomes recomputed from the observations.
 

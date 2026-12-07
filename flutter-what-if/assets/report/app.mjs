@@ -23,6 +23,7 @@ const state = {
   lab: initialLab,
   depth: ['beginner', 'developer', 'internals'].includes(remembered('depth')) ? remembered('depth') : data.depth ?? 'developer',
   theme: remembered('theme') ?? (prefersDark ? 'dark' : 'light'),
+  present: remembered('present') === '1',
 };
 
 const sections = [
@@ -45,6 +46,7 @@ const root = document.getElementById('app');
 function applyChrome() {
   document.documentElement.dataset.theme = state.theme;
   document.documentElement.dataset.depth = state.depth;
+  document.documentElement.dataset.present = state.present ? 'true' : 'false';
 }
 
 function variantPalette(experiment) {
@@ -91,10 +93,16 @@ function topbar() {
     class: 'icon-button', 'aria-label': 'Download this evidence record as JSON',
     on: { click: () => download(`${record.experiment.id}-evidence.json`, JSON.stringify(record, null, 1)) },
   }, icon('download'));
+  const present = h('button', {
+    class: 'icon-button',
+    'aria-label': state.present ? 'Exit presentation mode' : 'Enter presentation mode',
+    'aria-pressed': String(state.present),
+    on: { click: () => { state.present = !state.present; remember('present', state.present ? '1' : '0'); applyChrome(); render(); } },
+  }, icon(state.present ? 'compress' : 'expand'));
   return h('header', { class: 'topbar' },
     h('a', { class: 'brand', href: '#main' }, brandMark(), h('span', null, 'What-If Engine', h('small', null, 'Experiment before you refactor'))),
     tabs,
-    h('div', { class: 'top-actions' }, depth, theme, exportButton));
+    h('div', { class: 'top-actions' }, depth, theme, present, exportButton));
 }
 
 function render() {
@@ -133,5 +141,16 @@ function observeRail(rail) {
   }, { rootMargin: '-30% 0px -60% 0px' });
   for (const id of links.keys()) { const target = document.getElementById(id); if (target) observer.observe(target); }
 }
+
+document.addEventListener('keydown', event => {
+  if (event.target.matches('input, select, textarea') || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === 'p' || event.key === 'P') {
+    event.preventDefault();
+    state.present = !state.present;
+    remember('present', state.present ? '1' : '0');
+    applyChrome();
+    render();
+  }
+});
 
 render();

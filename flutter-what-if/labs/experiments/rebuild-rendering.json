@@ -1,0 +1,138 @@
+{
+  "schema": "what-if/experiment@1",
+  "id": "rebuild-rendering",
+  "laboratory": 8,
+  "title": "Rebuild and Rendering What-If",
+  "question": "Would extracting widgets, adding const, wrapping in RepaintBoundary or switching to ListView.builder stop this list rebuilding when the header toggles?",
+  "summary": "A host calls setState to toggle a header above 32 rows. Four alternatives are often sold as rebuild fixes. const constructors skip the child update. Extracting a widget without const does not. RepaintBoundary does not stop widget rebuilds at all. ListView.builder builds only the rows in view, and it also changes what is on screen.",
+  "mode": "controlled-experiment",
+  "levels": {
+    "beginner": "When the header changes, Flutter may rebuild the list underneath. Marking a row const says “this row did not change”, so it is left alone. Putting a row in its own widget, or wrapping it in a RepaintBoundary, does not by itself mean that. A builder list only creates the rows you can see.",
+    "developer": "Element.updateChild reuses a child whose widget is identical (operator ==, which const canonicalises). A new ExtractedItem() each build is not identical, so it updates. RepaintBoundary creates a render-object layer; it does not change whether the child’s build method runs. ListView.builder lays out a window of children; a Column builds every child even if they paint off-stage. None of these measurements is a frame time.",
+    "internals": "The probe records Element.dirty during build: parent-forced updates have dirty == false. const children are skipped in updateChild before build runs, so they do not appear in the trace at all. RepaintBoundary is a SingleChildRenderObjectWidget; its child still receives update. ListView.builder’s SliverChildBuilderDelegate constructs children lazily inside the cache extent."
+  },
+  "hypothesis": {
+    "origin": "agent-generated",
+    "statement": "Making the 32 rows const will stop them rebuilding when the header toggles, without changing what the column shows. Extraction without const, and RepaintBoundary, will not. ListView.builder will build fewer rows and will change what is visible.",
+    "intervention": "Change how the 32 rows are constructed: non-const Column, const Column, extracted widgets, RepaintBoundary wrappers, or ListView.builder.",
+    "expected": "WorkItem builds on toggle fall from 32 to 0 for the const column. Extraction and RepaintBoundary stay at 32. ListView.builder mounts fewer than 32.",
+    "independent": ["How each row widget is constructed and which scrollable hosts it"],
+    "dependent": ["WorkItem and ExtractedItem builds on the header toggle", "Visible text"],
+    "controlled": ["Flutter 3.50.2, 32 rows of the same WorkItem, one setState, one pumped frame"],
+    "constraints": ["The header must read Full then Compact"],
+    "confounders": ["ListView.builder changes layout, so its visible text is not comparable", "Debug-mode builds are not paint or raster cost", "ListView cache extent depends on the test surface size"],
+    "acceptance": ["The const column keeps the same visible text and drops row builds on toggle", "RepaintBoundary and extraction do not drop WorkItem builds"],
+    "falsification": ["const rows still rebuild on toggle", "RepaintBoundary stops WorkItem builds", "The header text is wrong"],
+    "assumptions": ["The host rebuilds from setState, not from an inherited notification"]
+  },
+  "baseline": "eager-column",
+  "variants": [
+    {
+      "id": "eager-column",
+      "label": "Column of new instances",
+      "summary": "Each parent build constructs 32 new WorkItem widgets.",
+      "files": ["lib/rebuild_rendering/variants.dart"],
+      "variables": 0
+    },
+    {
+      "id": "const-column",
+      "label": "const Column",
+      "summary": "The same 32 WorkItems are const, so the parent passes identical instances.",
+      "intervention": "const Column(children: constItems)",
+      "files": ["lib/rebuild_rendering/variants.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: the row widgets are canonicalised with const."
+    },
+    {
+      "id": "extracted-widget",
+      "label": "Extracted widget",
+      "summary": "Each row is an ExtractedItem constructed in the parent build, without const.",
+      "intervention": "Replace WorkItem(index: i) with ExtractedItem(index: i).",
+      "files": ["lib/rebuild_rendering/variants.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: an extra StatelessWidget around each row, still created anew each build."
+    },
+    {
+      "id": "repaint-boundary",
+      "label": "RepaintBoundary",
+      "summary": "Each WorkItem is wrapped in a RepaintBoundary.",
+      "intervention": "RepaintBoundary(child: WorkItem(index: i))",
+      "files": ["lib/rebuild_rendering/variants.dart"],
+      "variables": 1,
+      "attribution": "One variable changed: a paint layer around each row.",
+      "limitations": ["Paint invalidation was not measured. This variant exists to show that RepaintBoundary does not skip widget rebuilds."]
+    },
+    {
+      "id": "listview-builder",
+      "label": "ListView.builder",
+      "summary": "32 rows in a 120px-tall ListView.builder with itemExtent 24.",
+      "intervention": "Replace the Column with ListView.builder.",
+      "files": ["lib/rebuild_rendering/variants.dart"],
+      "variables": 2,
+      "attribution": "Two variables: lazy construction and a bounded viewport. Visible output is not comparable."
+    }
+  ],
+  "workloads": [
+    {
+      "id": "toggle",
+      "label": "Toggle the header",
+      "interactions": [
+        { "id": "toggle", "label": "Toggle the header" }
+      ]
+    }
+  ],
+  "contracts": [
+    { "id": "visible-output", "title": "Visible text matches the Column baseline", "kind": "differential", "observation": "visible", "category": "visible-output", "essential": true, "appliesTo": ["const-column", "extracted-widget", "repaint-boundary"] },
+    { "id": "no-framework-errors", "title": "No framework errors are raised", "kind": "no-errors", "category": "error-handling", "essential": true }
+  ],
+  "measures": [
+    { "id": "row-builds-on-toggle", "label": "Row builds after the header toggle", "description": "WorkItem and ExtractedItem builds during the toggle step.", "unit": "builds", "direction": "lower", "primary": true, "labels": ["WorkItem", "ExtractedItem"], "steps": ["toggle"] },
+    { "id": "row-builds-on-mount", "label": "Row builds on mount", "unit": "builds", "direction": "lower", "labels": ["WorkItem", "ExtractedItem"], "steps": ["mount"] }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "set-state", "label": "Host setState", "layer": 0 },
+      { "id": "host-build", "label": "RebuildHost.build", "layer": 1 },
+      { "id": "identical", "label": "Child widget identical?", "layer": 2 },
+      { "id": "row-build", "label": "Row build methods", "layer": 3 },
+      { "id": "paint", "label": "Paint / raster", "layer": 4 }
+    ],
+    "edges": [
+      { "from": "set-state", "to": "host-build", "label": "setState marks the host dirty", "evidence": "test", "claim": "eager-column-builds-every-child" },
+      { "from": "host-build", "to": "row-build", "label": "New WorkItem instances are updated by the parent", "evidence": "test", "claim": "eager-column-builds-every-child", "variants": ["eager-column"] },
+      { "from": "host-build", "to": "identical", "label": "const rows compare identical and are skipped", "evidence": "test", "claim": "const-child-skips-parent-update", "variants": ["const-column"], "source": "https://api.flutter.dev/flutter/widgets/Widget/canUpdate.html" },
+      { "from": "host-build", "to": "row-build", "label": "A new ExtractedItem() still updates", "evidence": "test", "claim": "extracted-widget-still-rebuilds", "variants": ["extracted-widget"] },
+      { "from": "host-build", "to": "row-build", "label": "RepaintBoundary does not skip WorkItem.build", "evidence": "test", "claim": "repaint-boundary-does-not-skip-rebuild", "variants": ["repaint-boundary"], "source": "https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html" },
+      { "from": "host-build", "to": "row-build", "label": "ListView.builder constructs a window of children, not all 32", "evidence": "test", "claim": "listview-builder-builds-visible-only", "variants": ["listview-builder"], "source": "https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html" },
+      { "from": "identical", "to": "row-build", "label": "Skipped children do not run build", "evidence": "observed", "variants": ["const-column"] },
+      { "from": "row-build", "to": "paint", "label": "A rebuild may or may not repaint; this run did not measure paint", "evidence": "unresolved", "needed": "Profile-mode frame timings or a paint-count probe on a device." }
+    ]
+  },
+  "tradeoffs": [
+    { "id": "correctness", "label": "On-screen text", "basis": "contracts", "contracts": ["visible-output", "no-framework-errors"] },
+    { "id": "rebuilds", "label": "Row builds after toggle", "basis": "measure", "measure": "row-builds-on-toggle" },
+    {
+      "id": "layout", "label": "Layout change", "basis": "assessment",
+      "assessments": {
+        "eager-column": { "rank": 0, "note": "Every row is in the document." },
+        "const-column": { "rank": 0, "note": "Same layout as the baseline." },
+        "extracted-widget": { "rank": 0, "note": "Same layout as the baseline." },
+        "repaint-boundary": { "rank": 0, "note": "Same layout; extra layers." },
+        "listview-builder": { "rank": 2, "note": "Only a window of rows is on screen." }
+      }
+    }
+  ],
+  "test": "test/rebuild_rendering_test.dart",
+  "package": "labs",
+  "references": [
+    { "title": "Widget.canUpdate", "url": "https://api.flutter.dev/flutter/widgets/Widget/canUpdate.html" },
+    { "title": "RepaintBoundary", "url": "https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html" },
+    { "title": "ListView.builder", "url": "https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html" },
+    { "title": "Performance best practices", "url": "https://docs.flutter.dev/perf/best-practices" }
+  ],
+  "limitations": [
+    "Counts are debug-mode widget builds of instrumented rows. Paint, layout and raster were not measured.",
+    "ListView.builder’s visible window depends on the 120×300 box used in the test, not on a phone screen.",
+    "A RepaintBoundary can still help paint cost in profile mode; this experiment only shows it does not skip build()."
+  ]
+}

@@ -42,7 +42,7 @@ Keep workloads identical across variants. Use the same seed for generated input.
 
 **14. Counterexamples.** If any variant is claimed to be equivalent, search for a sequence that separates it from the baseline before reporting equivalence. See [counterexamples.md](counterexamples.md). Report the search budget with any "not found".
 
-**15. Measurements.** Counts of builds and lifecycle events are deterministic in tests. Time is not: use the benchmark harness, or a profile-mode capture on a device, and follow [benchmarking.md](benchmarking.md). Never derive timings from source or from debug-mode tests.
+**15. Measurements.** Counts of builds and lifecycle events are deterministic in tests. Time is not: use the benchmark harness, or a profile-mode capture on a device, and follow [benchmarking.md](benchmarking.md). Never derive timings from source or from debug-mode tests. If the user supplies a DevTools Performance JSON export, convert it with `node scripts/import-devtools.mjs --in snapshot.json` and attach the artefact; do not treat a debug or unspecified snapshot as Benchmark measured.
 
 ## Decide
 

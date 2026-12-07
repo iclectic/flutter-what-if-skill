@@ -182,8 +182,40 @@ export function mountReplay(container, ctx) {
           h('h4', null, `Recorded during this step · ${events.filter(e => e.type === 'build').length} build${events.filter(e => e.type === 'build').length === 1 ? '' : 's'}`),
           events.length ? events.map(eventRow) : h('div', { class: 'ev none' }, 'No instrumented work happened.'),
           errors.map(error => h('div', { class: 'ev', style: { background: 'var(--fail-wash)' } }, h('span', { class: 'pip', style: { background: 'var(--fail)' } }), h('span', null, error), h('span'))),
-          step?.observations.effects?.length && ctx.depth !== 'beginner' ? h('p', { class: 'small muted' }, `Effects: ${step.observations.effects.join(' · ')}`) : null)));
+          step?.observations.effects?.length && ctx.depth !== 'beginner' ? h('p', { class: 'small muted' }, `Effects: ${step.observations.effects.join(' · ')}`) : null),
+        treeView(step, ctx)));
   }
+
+function treeForest(step) {
+  const nodes = step?.observations?.tree;
+  if (!Array.isArray(nodes) || !nodes.length) return null;
+  const byId = new Map(nodes.map(node => [node.element, { ...node, children: [] }]));
+  const roots = [];
+  for (const node of byId.values()) {
+    const parent = node.parent != null ? byId.get(node.parent) : null;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function treeView(step, ctx) {
+  const forest = treeForest(step);
+  const built = new Set((step?.events ?? []).filter(event => event.type === 'build').map(event => event.element));
+  if (!forest) {
+    return h('div', { class: 'tree' },
+      h('h4', null, 'Element tree'),
+      h('p', { class: 'small muted' }, 'This recording has no parent links. Re-run the experiment with the current probe to see the tree.'));
+  }
+  const renderNode = node => h('li', { class: `tnode${built.has(node.element) ? ' built' : ''}${node.instrumented === false ? ' ghost' : ''}` },
+    h('span', { class: 'tlabel' }, node.label),
+    ctx.depth === 'internals' ? h('span', { class: 'meta' }, [`E${node.element}`, node.state ? `S${node.state}` : '', built.has(node.element) ? 'built' : ''].filter(Boolean).join(' · ')) : null,
+    node.children.length ? h('ul', null, node.children.map(renderNode)) : null);
+  return h('div', { class: 'tree' },
+    h('h4', null, 'Element tree after this step'),
+    h('p', { class: 'small muted' }, 'Instrumented widgets only, plus the parent that contains them. Highlighted nodes built during this step. Not a live Flutter tree.'),
+    h('ul', { class: 'troot' }, forest.map(renderNode)));
+}
 
   function renderPanes() {
     const ids = shown();

@@ -57,6 +57,8 @@ class Recorder {
   final Expando<int> _elementIds = Expando<int>('what_if.element');
   final Expando<int> _stateIds = Expando<int>('what_if.state');
   final Expando<int> _widgetIds = Expando<int>('what_if.widget');
+  final Map<int, WeakReference<Element>> _elements = <int, WeakReference<Element>>{};
+  final Map<int, String> _labels = <int, String>{};
   int _nextElement = 1;
   int _nextState = 1;
   int _nextWidget = 1;
@@ -68,6 +70,45 @@ class Recorder {
 
   int _stateId(State state) => _stateIds[state] ??= _nextState++;
 
+  int _idFor(Element element, {String? label}) {
+    final known = _elementIds[element];
+    final id = known ?? (_elementIds[element] = _nextElement++);
+    _elements[id] = WeakReference<Element>(element);
+    if (label != null) _labels[id] = label;
+    return id;
+  }
+
+  int? _parentId(Element element) {
+    Element? parent;
+    element.visitAncestorElements((ancestor) {
+      parent = ancestor;
+      return false;
+    });
+    return parent == null ? null : _idFor(parent!);
+  }
+
+  /// Instrumented elements still active in the tree, with parent links.
+  List<Map<String, Object?>> treeSnapshot() {
+    final nodes = <Map<String, Object?>>[];
+    // Copy first: resolving parents assigns new ids and would otherwise
+    // throw ConcurrentModificationError.
+    for (final entry in List<MapEntry<int, WeakReference<Element>>>.from(_elements.entries)) {
+      final element = entry.value.target;
+      if (element == null || !element.debugIsActive) continue;
+      final parent = _parentId(element);
+      nodes.add(<String, Object?>{
+        'element': entry.key,
+        'label': _labels[entry.key] ?? element.widget.runtimeType.toString(),
+        'widgetType': element.widget.runtimeType.toString(),
+        if (parent != null) 'parent': parent,
+        if (element is StatefulElement) 'state': _stateId(element.state),
+        'instrumented': _labels.containsKey(entry.key),
+      });
+    }
+    nodes.sort((a, b) => (a['element']! as int).compareTo(b['element']! as int));
+    return nodes;
+  }
+
   Map<String, Object?> _base(String type) => <String, Object?>{
         'seq': _sequence++,
         'type': type,
@@ -77,10 +118,11 @@ class Recorder {
   void _recordBuild(BuildContext context, String label) {
     final element = context as Element;
     final known = _elementIds[element];
-    final elementId = known ?? (_elementIds[element] = _nextElement++);
+    final elementId = _idFor(element, label: label);
     final widget = element.widget;
     final knownWidget = _widgetIds[widget];
     final widgetId = knownWidget ?? (_widgetIds[widget] = _nextWidget++);
+    final parent = _parentId(element);
     _events.add(<String, Object?>{
       ..._base('build'),
       'label': label,
@@ -92,6 +134,7 @@ class Recorder {
           : element.dirty
               ? 'scheduled'
               : 'parent',
+      if (parent != null) 'parent': parent,
       if (element is StatefulElement) 'state': _stateId(element.state),
     });
   }
@@ -142,7 +185,11 @@ class Recorder {
     steps.add(<String, Object?>{
       ...step,
       'events': _events,
-      'observations': <String, Object?>{'effects': effects, ...observations},
+      'observations': <String, Object?>{
+        'effects': effects,
+        ...observations,
+        'tree': treeSnapshot(),
+      },
     });
     _step = null;
   }

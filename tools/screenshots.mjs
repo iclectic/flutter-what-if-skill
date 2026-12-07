@@ -20,6 +20,8 @@ const shots = [
   { name: 'break-even-tablet', lab: 'break-even', size: [834, 1112], theme: 'light', section: 'break-even' },
   { name: 'graph-desktop', lab: 'provider-subscription', size: [1440, 900], theme: 'light', section: 'graph' },
   { name: 'provider-mobile-dark', lab: 'provider-subscription', size: [390, 844], theme: 'dark' },
+  { name: 'architecture-desktop', lab: 'architecture-comparison', size: [1440, 900], theme: 'light' },
+  { name: 'rendering-replay-dark', lab: 'rebuild-rendering', size: [1440, 900], theme: 'dark', section: 'replay' },
   { name: 'gallery-desktop', gallery: true, size: [1440, 900], theme: 'light' },
 ];
 
@@ -28,7 +30,7 @@ mkdirSync(out, { recursive: true });
 const scratch = mkdtempSync(join(os.tmpdir(), 'what-if-shots-'));
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
-  const ids = ['state-ownership', 'provider-subscription', 'keys-identity', 'async-race', 'break-even', 'refactoring-counterexample'];
+  const ids = ['architecture-comparison', 'async-race', 'break-even', 'keys-identity', 'provider-subscription', 'rebuild-rendering', 'refactoring-counterexample', 'state-ownership'];
   const records = await Promise.all(ids.map(id => readRecord(join(skill, 'assets', 'recorded', `${id}.json`))));
   const reportFile = join(scratch, 'report.html');
   writeFileSync(reportFile, await renderReport(records));

@@ -46,7 +46,7 @@ A test-only package. `WhatIf.build`, `WhatIf.lifecycle` and `WhatIf.effect` are 
 
 ## Scripts (`scripts/`)
 
-Command-line entry points used by the agent. Each script refuses to write into the inspected project, parses arguments only when run directly, and exports its core function for tests. `run.mjs` copies the package, runs `flutter test --reporter json` offline (unless network access is approved), collects traces and artefacts, executes generated regression tests against each variant in the copy, runs benchmarks when declared, and writes an evidence record with the engine's analysis.
+Command-line entry points used by the agent. Each script refuses to write into the inspected project, parses arguments only when run directly, and exports its core function for tests. `run.mjs` copies the package, runs `flutter test --reporter json` offline (unless network access is approved), collects traces and artefacts, executes generated regression tests against each variant in the copy, runs benchmarks when declared, and writes an evidence record with the engine's analysis. `import-devtools.mjs` converts a DevTools Performance snapshot into a labelled artefact.
 
 ## Static analyser (`analysis/`, Dart)
 
@@ -54,7 +54,7 @@ Parses (without resolving) a project's Dart files with package:analyzer and repo
 
 ## Report (`assets/report/`)
 
-`scripts/report.mjs` validates records, then inlines the modules, styles and font into one HTML file: modules are loaded through an import map of base64 `data:` URLs, records are embedded as escaped JSON, and a Content Security Policy forbids network access. The view code builds the DOM with text nodes only. Sections appear only when there is evidence for them (no replay without traces, no measurements without a run).
+`scripts/report.mjs` validates records, then inlines the modules, styles and font into one HTML file: modules are loaded through an import map of base64 `data:` URLs, records are embedded as escaped JSON, and a Content Security Policy forbids network access. The view code builds the DOM with text nodes only. Sections appear only when there is evidence for them (no replay without traces, no measurements without a run). Replay shows the recorded element tree (instrumented widgets plus the parent that contains them). Presentation mode (`P`, or the expand control) hides the rail and secondary sections. `scripts/import-devtools.mjs` converts a DevTools Performance snapshot into a labelled artefact shown in the evidence section; frame times are Benchmark measured only when the snapshot is a profile build.
 
 ## Evidence lifecycle
 

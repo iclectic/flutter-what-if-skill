@@ -196,6 +196,30 @@ class S extends State<W> {
     expect(snippet.length, lessThanOrEqualTo(160));
   });
 
+  test('suggests the architecture lab for Riverpod and Bloc subscriptions', () {
+    write('lib/state.dart', '''
+class Badge extends StatelessWidget {
+  Widget build(context) {
+    final a = ref.watch(cartProvider);
+    final b = ref.watch(cartProvider.select((c) => c.count));
+    return Column(children: [
+      BlocBuilder(builder: (_, s) => Text('\$s')),
+      BlocSelector(selector: (s) => s.n, builder: (_, n) => Text('\$n')),
+    ]);
+  }
+}
+''');
+    final result = analyseProject(project.path);
+    expect(findings(result, 'riverpod-watch'), hasLength(1));
+    expect(findings(result, 'riverpod-select'), hasLength(1));
+    expect(findings(result, 'bloc-builder'), hasLength(1));
+    expect(findings(result, 'bloc-selector'), hasLength(1));
+    expect(
+      (result['suggestions']! as List).map((s) => (s as Map)['lab']),
+      contains('architecture-comparison'),
+    );
+  });
+
   test('tolerates a malformed pubspec', () {
     write('pubspec.yaml', 'name: [unclosed');
     write('lib/main.dart', 'void main() {}');

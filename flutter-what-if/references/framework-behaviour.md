@@ -2,7 +2,7 @@
 
 Behaviour the built-in labs rely on, with the versions it was verified against and how. "Test" means an executable `[claim:id]` test in `labs/test/` passed in the recorded run; re-run the lab to re-verify on another version. Documentation links are for orientation; the tests are the evidence.
 
-Verified with Flutter 3.50.2 (stable), Dart 3.14.2 and provider 6.1.5+1. Behaviour on other versions is unverified until the lab is re-run there.
+Verified with Flutter 3.50.2 (stable), Dart 3.14.2, provider 6.1.5+1, flutter_riverpod 3.5.0, flutter_bloc 9.1.2 and bloc 9.2.3. Behaviour on other versions is unverified until the lab is re-run there.
 
 ## Rebuilds and ownership
 
@@ -55,6 +55,31 @@ Errors from awaited application code never reach `WidgetTester.takeException`; t
 | A map built with a collection-`for` keeps the last value for a repeated key; `firstWhere` returns the first match | `map-literal-keeps-last-duplicate` | [Maps](https://dart.dev/language/collections#maps), [Iterable.firstWhere](https://api.dart.dev/dart-core/Iterable/firstWhere.html) |
 | Building the index with `putIfAbsent` keeps the first value, matching `firstWhere` | `first-wins-index-matches-scan` | [Map.putIfAbsent](https://api.dart.dev/dart-core/Map/putIfAbsent.html) |
 
+## Riverpod 3.5.0 and Bloc 9.1.2
+
+| Behaviour | Claim test | Documentation |
+| --- | --- | --- |
+| `context.watch<CartModel>()` rebuilds the badge on every notification | `provider-watch-rebuilds-on-any-notification` | [WatchContext.watch](https://pub.dev/documentation/provider/6.1.5+1/provider/WatchContext/watch.html) |
+| `context.select` of `items.length` skips coupon and gift-wrap notifications | `provider-select-filters-notifications` | [SelectContext.select](https://pub.dev/documentation/provider/6.1.5+1/provider/SelectContext/select.html) |
+| `ref.watch(cartProvider)` rebuilds the badge on every `CartData` replacement | `riverpod-watch-rebuilds-on-any-state` | [WidgetRef.watch](https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/WidgetRef/watch.html) |
+| `ref.watch(cartProvider.select((c) => c.items.length))` skips coupon and gift-wrap replacements | `riverpod-select-filters` | [select](https://pub.dev/documentation/flutter_riverpod/3.5.0/flutter_riverpod/ProviderListenableSelect/select.html) |
+| `BlocBuilder` rebuilds the badge on every Cubit emission | `bloc-builder-rebuilds-on-any-emit` | [BlocBuilder](https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocBuilder-class.html) |
+| `BlocSelector` of `items.length` skips coupon and gift-wrap emissions | `bloc-selector-filters` | [BlocSelector](https://pub.dev/documentation/flutter_bloc/9.1.2/flutter_bloc/BlocSelector-class.html) |
+
+Riverpod select and BlocSelector compare with `==`. Provider select uses `DeepCollectionEquality`. The architecture lab selects an `int`, so those comparison rules agree. Switching library while still watching the whole cart left unrelated badge builds at 4, the same as Provider watch.
+
+## Rebuild construction
+
+| Behaviour | Claim test | Documentation |
+| --- | --- | --- |
+| An eager `Column` of new instances rebuilds every row when the host `setState`s | `eager-column-builds-every-child` | |
+| A `const` child is skipped when the parent rebuilds | `const-child-skips-parent-update` | [Widget.canUpdate](https://api.flutter.dev/flutter/widgets/Widget/canUpdate.html) |
+| Extracting a widget without `const` still rebuilds the extracted widget and its child | `extracted-widget-still-rebuilds` | |
+| `RepaintBoundary` does not prevent the child's `build` from running | `repaint-boundary-does-not-skip-rebuild` | [RepaintBoundary](https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html) |
+| `ListView.builder` constructs only the children in the cache extent | `listview-builder-builds-visible-only` | [ListView.builder](https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html) |
+
+These counts are debug-mode widget-test builds. They are not layout, paint or raster cost.
+
 ## Not covered by a recorded lab
 
-Riverpod, Bloc and other state-management packages, rendering cost (layout, paint, raster), platform channels and navigation. For these, state the package version, cite documentation, label the claim *Documented* or *Theoretical*, and add a `[claim:]` test in the user's workspace before relying on it.
+Layout and paint invalidation, profile-mode frame timings on a device, platform channels and navigation. For these, state the package or Flutter version, cite documentation, label the claim *Documented* or *Theoretical*, and add a `[claim:]` test or a DevTools profile capture in the user's workspace before relying on it.
