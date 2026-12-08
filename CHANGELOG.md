@@ -8,10 +8,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Report control that rewrites the recorded `run.mjs` command when sizes, lookups or samples change. Charts, contracts and outcomes stay those of the captured run; unmeasured sizes are named, not estimated.
 - Chromium axe-core audit of the full report tree against WCAG 2 A and AA. `axe-core` is a repository `devDependency`; the skill itself still has no npm packages.
+- Chromium accessibility-tree check of landmarks, skip link and question (`ariaSnapshot`). This is not VoiceOver, NVDA or TalkBack.
+- `scripts/attach-timeline.mjs` attaches a Chrome-format timeline to a record without changing traces or outcomes.
+- ADR 0007: the report replays a record; it does not run Flutter in the browser.
 
 ### Fixed
 
 - Report contrast for not-applicable chips, source comments, line numbers and dropped counterexample steps. Rank markers and code views use permitted ARIA roles instead of `aria-label` on generic elements.
+- Timeline import copies UI/raster only when exactly one named event sits inside the Frame, and pairs Chrome async `b`/`e` Frame events. A GPU draw that spans the Frame is not treated as that Frame's raster time.
 
 ## [0.2.0] - 2026-12-07
 

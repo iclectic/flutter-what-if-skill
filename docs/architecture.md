@@ -67,4 +67,4 @@ Because `analysis` is derived, engine improvements can be applied to old records
 
 ## Decisions
 
-Architecture decisions are recorded in [`adr/`](adr/).
+Architecture decisions are recorded in [`adr/`](adr/). ADR 0007 records that the report replays evidence and does not execute Flutter in the browser.

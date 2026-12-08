@@ -22,24 +22,24 @@ function integer(value, label) {
 function completeEvents(events) {
   const open = new Map();
   const complete = [];
+  const pushOpen = (key, ts) => { (open.get(key) ?? (open.set(key, []), open.get(key))).push(ts); };
+  const closeOpen = (key, ts, event) => {
+    const stack = open.get(key);
+    if (!stack?.length) return;
+    const start = stack.pop();
+    complete.push({ name: event.name, ts: start, dur: ts - start, args: event.args ?? {} });
+  };
   for (const event of events) {
     if (!event || typeof event.name !== 'string') continue;
     if (event.ph === 'X' && Number.isFinite(event.ts) && Number.isFinite(event.dur)) {
       complete.push({ name: event.name, ts: event.ts, dur: event.dur, args: event.args ?? {} });
       continue;
     }
-    if (event.ph === 'B' && Number.isFinite(event.ts)) {
-      const key = `${event.pid ?? 0}:${event.tid ?? 0}:${event.name}:${event.id ?? ''}`;
-      (open.get(key) ?? (open.set(key, []), open.get(key))).push(event.ts);
-      continue;
-    }
-    if (event.ph === 'E' && Number.isFinite(event.ts)) {
-      const key = `${event.pid ?? 0}:${event.tid ?? 0}:${event.name}:${event.id ?? ''}`;
-      const stack = open.get(key);
-      if (!stack?.length) continue;
-      const start = stack.pop();
-      complete.push({ name: event.name, ts: start, dur: event.ts - start, args: event.args ?? {} });
-    }
+    if (!Number.isFinite(event.ts)) continue;
+    if (event.ph === 'B') pushOpen(`${event.pid ?? 0}:${event.tid ?? 0}:${event.name}:${event.id ?? ''}`, event.ts);
+    else if (event.ph === 'E') closeOpen(`${event.pid ?? 0}:${event.tid ?? 0}:${event.name}:${event.id ?? ''}`, event.ts, event);
+    else if (event.ph === 'b') pushOpen(`async:${event.name}:${event.id ?? event.pid ?? 0}`, event.ts);
+    else if (event.ph === 'e') closeOpen(`async:${event.name}:${event.id ?? event.pid ?? 0}`, event.ts, event);
   }
   return complete.filter(event => event.dur >= 0);
 }
@@ -64,6 +64,19 @@ export function importStartupInfo(info) {
   }
   if (!Object.keys(startup).length) throw new Error('start_up_info.json contained no startup timing fields.');
   return startup;
+}
+
+function containedIn(event, frame) {
+  return event.ts >= frame.startTimeUs && event.ts + event.dur <= frame.startTimeUs + frame.elapsedUs;
+}
+
+/** Copy a split only when exactly one named event sits inside the Frame. */
+function assignSplits(frames, events, field) {
+  if (!events.length) return;
+  for (const frame of frames) {
+    const matches = events.filter(event => containedIn(event, frame));
+    if (matches.length === 1) frame[field] = Math.round(matches[0].dur);
+  }
 }
 
 export function importTimeline(snapshot, { profile = false } = {}) {
@@ -91,11 +104,13 @@ export function importTimeline(snapshot, { profile = false } = {}) {
   }
   const builds = complete.filter(event => event.name === 'BUILD' || event.name === 'Ui::Build');
   const rasters = complete.filter(event => event.name === 'GPURasterizer::Draw' || event.name === 'RASTERIZER');
-  if (builds.length === frames.length) {
-    for (let i = 0; i < frames.length; i++) frames[i].uiUs = Math.round(builds[i].dur);
-  }
-  if (rasters.length === frames.length) {
-    for (let i = 0; i < frames.length; i++) frames[i].rasterUs = Math.round(rasters[i].dur);
+  assignSplits(frames, builds, 'uiUs');
+  assignSplits(frames, rasters, 'rasterUs');
+  const layout = complete.filter(event => event.name === 'Layout').length;
+  const paint = complete.filter(event => event.name === 'Paint' || event.name === 'Picture.paint').length;
+  const extra = [];
+  if (layout || paint) {
+    extra.push(`The trace also named ${layout} Layout and ${paint} Paint events. Those counts are not copied into UI or raster columns.`);
   }
   return {
     schema: 'what-if/devtools@1',
@@ -113,6 +128,7 @@ export function importTimeline(snapshot, { profile = false } = {}) {
         ? 'The process was a profile build, so the durations are labelled Benchmark measured.'
         : 'The process was not a profile build, so the durations are not labelled Benchmark measured.',
       'This import never inserts frames or extrapolates beyond the recorded range.',
+      ...extra,
     ],
   };
 }

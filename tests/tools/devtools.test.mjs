@@ -30,6 +30,18 @@ test('invalid snapshots are rejected without producing numbers', () => {
   assert.throws(() => importDevTools({ ...snapshot, performance: { flutterFrames: [] } }), /no recorded frames/);
 });
 
+test('attaching a Chrome-format timeline does not change traces or outcomes', async () => {
+  const { attachTimeline } = await import('../../flutter-what-if/scripts/attach-timeline.mjs');
+  const timeline = JSON.parse(readFileSync(join(fixtures, 'devtools', 'startup-timeline.json'), 'utf8'));
+  const original = recorded('rebuild-rendering');
+  const attached = attachTimeline(original, timeline, { profile: true });
+  assert.equal(attached.analysis.conclusion.class, original.analysis.conclusion.class);
+  assert.deepEqual(attached.traces, original.traces);
+  assert.equal(attached.artifacts.devtools.evidence, 'benchmark-measured');
+  assert.equal(attached.artifacts.devtools.frames[0].uiUs, 4000);
+  assert.throws(() => attachTimeline(attached, timeline, { profile: true }), /already has artifacts.devtools/);
+});
+
 test('attaching a snapshot does not change traces or outcomes', () => {
   const original = recorded('rebuild-rendering');
   const attached = attachDevTools(original, snapshot);

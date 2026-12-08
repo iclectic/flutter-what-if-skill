@@ -19,6 +19,35 @@ test('import-timeline copies Frame durations and does not invent missing splits'
   assert.equal(debug.evidence, 'experimentally-observed');
 });
 
+test('import-timeline copies a split only when it sits inside a frame', () => {
+  const contained = importTimeline({
+    traceEvents: [
+      { name: 'Frame', ph: 'X', ts: 1000, dur: 1000, pid: 1, tid: 1 },
+      { name: 'GPURasterizer::Draw', ph: 'X', ts: 1100, dur: 400, pid: 1, tid: 2 },
+    ],
+  }, { profile: true });
+  assert.equal(contained.frames[0].rasterUs, 400);
+  const spanning = importTimeline({
+    traceEvents: [
+      { name: 'Frame', ph: 'X', ts: 1000, dur: 1000, pid: 1, tid: 1 },
+      { name: 'GPURasterizer::Draw', ph: 'X', ts: 500, dur: 8000, pid: 1, tid: 2 },
+    ],
+  }, { profile: true });
+  assert.equal(spanning.frames[0].rasterUs, null);
+});
+
+test('import-timeline pairs async b/e Frame events', () => {
+  const artefact = importTimeline({
+    traceEvents: [
+      { name: 'Frame', ph: 'b', ts: 1000, id: 'f1', pid: 1, tid: 1 },
+      { name: 'Frame', ph: 'e', ts: 2500, id: 'f1', pid: 1, tid: 1 },
+    ],
+  }, { profile: true });
+  assert.equal(artefact.frames.length, 1);
+  assert.equal(artefact.frames[0].elapsedUs, 1500);
+  assert.equal(artefact.frames[0].uiUs, null);
+});
+
 test('import-timeline refuses an empty trace instead of fabricating frames', () => {
   assert.throws(() => importTimeline({ traceEvents: [{ name: 'SomethingElse', ph: 'X', ts: 1, dur: 2 }] }), /no Frame events/i);
 });

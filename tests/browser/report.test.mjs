@@ -249,6 +249,27 @@ test('changing sizes rewrites the re-run command without changing the recorded c
   await page.close();
 });
 
+test('Chromium accessibility tree exposes landmarks, the skip link and the question', { skip }, async () => {
+  // Chromium's accessibility tree, not VoiceOver, NVDA or TalkBack.
+  const { page, errors } = await open(files.all, { hash: '#lab-break-even' });
+  const snapshot = await page.locator('body').ariaSnapshot();
+  assert.match(snapshot, /Skip to the experiment/);
+  assert.match(snapshot, /- banner:/);
+  assert.match(snapshot, /- navigation "Sections":/);
+  assert.match(snapshot, /- main:/);
+  assert.match(snapshot, /heading "Would indexing the product catalogue by id in a Map make price lookups faster\?"/);
+  assert.match(snapshot, /heading "Original implementation preferable under tested conditions"/);
+  const roles = await page.evaluate(() => ({
+    banner: Boolean(document.querySelector('header')),
+    navigation: Boolean(document.querySelector('nav')),
+    main: Boolean(document.querySelector('main')),
+    skip: document.querySelector('a.skip')?.getAttribute('href'),
+  }));
+  assert.deepEqual(roles, { banner: true, navigation: true, main: true, skip: '#main' });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('axe finds no WCAG 2 A or AA violations in each laboratory', { skip: skip || (!axeSource && 'axe-core is not installed (npm install)') }, async () => {
   const failures = [];
   for (const theme of ['light', 'dark']) {
